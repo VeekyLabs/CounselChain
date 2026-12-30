@@ -25,7 +25,7 @@
 /// the fraction of liquidity being removed, compensating the LP.
 
 use crate::{AmmError, LpPosition, PoolState};
-use crate::pool::tick_to_sqrt_price;
+use crate::pool::{isqrt, tick_to_sqrt_price};
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -37,21 +37,6 @@ pub const HEDGE_RATIO_BPS: i128 = 500;
 
 /// Precision scalar for integer ratio arithmetic.
 const SCALE: i128 = 1_000_000;
-
-// ─── Integer sqrt ─────────────────────────────────────────────────────────────
-
-fn isqrt(n: i128) -> i128 {
-    if n <= 0 {
-        return 0;
-    }
-    let mut x = n;
-    let mut y = (x + 1) / 2;
-    while y < x {
-        x = y;
-        y = (x + n / x) / 2;
-    }
-    x
-}
 
 // ─── IL estimation ────────────────────────────────────────────────────────────
 

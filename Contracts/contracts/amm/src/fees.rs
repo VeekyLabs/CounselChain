@@ -83,19 +83,7 @@ pub fn read_price_sample(env: &Env, pool_key: &PoolKey, period: u64) -> Option<i
 
 // ─── Volatility computation ────────────────────────────────────────────────----
 
-/// Integer square-root via Newton's method (no_std safe).
-fn isqrt(n: i128) -> i128 {
-    if n <= 0 {
-        return 0;
-    }
-    let mut x = n;
-    let mut y = (x + 1) / 2;
-    while y < x {
-        x = y;
-        y = (x + n / x) / 2;
-    }
-    x
-}
+use crate::pool::isqrt;
 
 /// Collect the last `ORACLE_PERIODS` price samples ending at the current period,
 /// then compute:
