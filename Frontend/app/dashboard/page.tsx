@@ -37,6 +37,7 @@ export default function DashboardPage() {
     const token = getToken();
     if (!token) {
       setUser(null);
+      setError(null);
       setIsLoading(false);
       return;
     }
@@ -77,12 +78,12 @@ export default function DashboardPage() {
         }
       }
     } finally {
-      if (!controller.signal.aborted) {
+      // Only release shared state if this request is still the current one.
+      // A newer request or an offline abort may already have replaced it.
+      if (requestRef.current === controller) {
+        requestRef.current = null;
         inFlightRef.current = false;
         setIsLoading(false);
-      } else {
-        // Aborted request yields the lock so a newer refresh can run.
-        inFlightRef.current = false;
       }
     }
   }, []);
@@ -120,6 +121,7 @@ export default function DashboardPage() {
       setIsOffline(true);
       // Cancel in-flight work so reconnect starts clean.
       requestRef.current?.abort();
+      requestRef.current = null;
       inFlightRef.current = false;
       stop();
     };
@@ -138,6 +140,7 @@ export default function DashboardPage() {
     return () => {
       stop();
       requestRef.current?.abort();
+      requestRef.current = null;
       inFlightRef.current = false;
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("offline", onOffline);
