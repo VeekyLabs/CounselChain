@@ -68,7 +68,8 @@ async function bootstrap() {
   });
 
   app.useLogger(app.get(LoggingService));
-  app.enableShutdownHooks();
+  // Graceful shutdown is handled by handleShutdown below so it is logged and
+  // exits with a meaningful code; enabling Nest's hooks too would close twice.
 
   logger.log(`Phase 1/3: ✅ Container ready (${Date.now() - containerStart}ms)`);
 
@@ -194,20 +195,27 @@ bootstrap().catch((err) => {
 });
 
 const shutdownLogger = new Logger('Shutdown');
+let shuttingDown = false;
 
 async function handleShutdown(signal: string): Promise<void> {
+  // Signals can arrive more than once; only the first one closes the app.
+  if (shuttingDown) return;
+  shuttingDown = true;
+
   shutdownLogger.log(`Received ${signal}. Starting graceful shutdown...`);
+  let exitCode = 0;
   try {
     if (app) {
       await app.close();
       shutdownLogger.log('Application closed successfully.');
     }
   } catch (err) {
+    exitCode = 1;
     shutdownLogger.error(`Error during shutdown: ${(err as Error).message}`);
   } finally {
-    process.exit(0);
+    process.exit(exitCode);
   }
 }
 
-process.on('SIGTERM', () => handleShutdown('SIGTERM'));
-process.on('SIGINT', () => handleShutdown('SIGINT'));
+process.on('SIGTERM', () => void handleShutdown('SIGTERM'));
+process.on('SIGINT', () => void handleShutdown('SIGINT'));
