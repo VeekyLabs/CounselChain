@@ -26,18 +26,24 @@ export class ApiTokenGuard implements CanActivate {
         tokenId: tokenData.tokenId,
       };
       return true;
-    } catch (error) {
+    } catch {
       throw new UnauthorizedException('Invalid API token');
     }
   }
 
-  private extractTokenFromHeader(request: any): string | undefined {
-    const authorization = request.headers.authorization;
-    if (!authorization) {
+  private extractTokenFromHeader(request: {
+    headers?: { authorization?: unknown };
+  }): string | undefined {
+    const authorization = request.headers?.authorization;
+    if (typeof authorization !== 'string') {
       return undefined;
     }
 
-    const [type, token] = authorization.split(' ');
-    return type === 'Bearer' ? token : undefined;
+    const [scheme, token, ...extra] = authorization.trim().split(/\s+/);
+    // Reject malformed headers instead of silently picking the first token.
+    if (extra.length > 0 || !token || scheme.toLowerCase() !== 'bearer') {
+      return undefined;
+    }
+    return token;
   }
 }
