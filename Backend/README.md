@@ -1,12 +1,12 @@
-Quoin Backend
-🚀 Quoin Backend — Construction cost trust layer API
+CounselChain Backend
+🚀 CounselChain Backend — Construction cost trust layer API
 
-Quoin Backend is the server-side application powering the Quoin marketplace, a trusted construction-cost platform built on the Stellar blockchain ecosystem. It is designed for clients, quantity surveyors, and project stakeholders who need secure authentication, AI-assisted estimation workflows, transparent rate comparators, and verifiable on-chain cost records.
+CounselChain Backend is the server-side application powering the CounselChain marketplace, a trusted construction-cost platform built on the Stellar blockchain ecosystem. It is designed for clients, quantity surveyors, and project stakeholders who need secure authentication, AI-assisted estimation workflows, transparent rate comparators, and verifiable on-chain cost records.
 
-This backend manages authentication, project workflows, AI integrations, rate data, and blockchain interactions while exposing REST APIs and WebSocket gateways consumed by the Quoin hub and partner services.
+This backend manages authentication, project workflows, AI integrations, rate data, and blockchain interactions while exposing REST APIs and WebSocket gateways consumed by the CounselChain hub and partner services.
 
 🚀 Overview
-Quoin is designed to improve trust and transparency in construction-cost decisions by combining:
+CounselChain is designed to improve trust and transparency in construction-cost decisions by combining:
 
 A crypto learning academy with structured courses and quizzes
 An AI-powered assistant with text and voice guidance
@@ -17,7 +17,7 @@ Live market news and insights powered by AI
 The backend is responsible for securely managing the core application logic, database interactions, and blockchain integrations.
 
 🧠 Core Features
-🤖 Quoin Copilot
+🤖 CounselChain Copilot
 Text & voice-based AI crypto mentor
 Explains trading strategies, blockchain concepts, and Stellar-specific tools
 Provides market insights & educational guidance (not financial advice)
@@ -59,7 +59,7 @@ Infrastructure
 Docker for containerization
 AWS / Railway / Render for backend hosting
 Vercel for frontend deployment
-💎 Why Quoin Works
+💎 Why CounselChain Works
 Instantly signals AI intelligence
 Strong connection to Stellar blockchain
 Easy to market & brand
@@ -77,8 +77,8 @@ Credible to investors and partners
 📦 Installation
 
 ```bash
-git clone https://github.com/your-org/quoin
-cd quoin/Backend
+git clone https://github.com/your-org/CounselChain
+cd CounselChain/Backend
 npm install
 ```
 
@@ -175,7 +175,7 @@ These pool bounds are configured in `src/redis/redis.service.ts`.
 
 ## 📐 API Error Contract (issue #827)
 
-All responses from the Quoin API follow a **consistent envelope shape**, whether the call succeeds or fails. This makes it simple for frontend clients and third-party consumers to handle responses uniformly.
+All responses from the CounselChain API follow a **consistent envelope shape**, whether the call succeeds or fails. This makes it simple for frontend clients and third-party consumers to handle responses uniformly.
 
 ### ✅ Success Envelope
 

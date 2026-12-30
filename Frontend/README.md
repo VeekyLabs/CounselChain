@@ -1,8 +1,8 @@
-Quoin – Trusted construction cost intelligence
+CounselChain – Trusted construction cost intelligence
 
-Quoin is a construction marketplace built on the Stellar network, helping clients connect with verified quantity surveyors, compare rates, benchmark estimates, and seal project-cost data with cryptographic proof. The platform brings AI-assisted BoQ drafting, public rate transparency, and on-chain verification into one trust layer for construction cost decisions.
+CounselChain is a construction marketplace built on the Stellar network, helping clients connect with verified quantity surveyors, compare rates, benchmark estimates, and seal project-cost data with cryptographic proof. The platform brings AI-assisted BoQ drafting, public rate transparency, and on-chain verification into one trust layer for construction cost decisions.
 
-🧠 Core Features (Polished) 🤖 Quoin Copilot
+🧠 Core Features (Polished) 🤖 CounselChain Copilot
 
 Text & voice-based AI crypto mentor Explains trading strategies, blockchain concepts, and Stellar-specific tools
 
@@ -24,7 +24,7 @@ Real-time crypto news
 
 Stellar ecosystem updates
 
-Market trend summaries via AI 🛠 Technology Stack (Optimized for Quoin)
+Market trend summaries via AI 🛠 Technology Stack (Optimized for CounselChain)
 
 Frontend Next.js + TypeScript Tailwind CSS WebSockets (real-time chat & feed)
 
@@ -36,7 +36,7 @@ Infrastructure
 
 Docker AWS / Railway / Render Vercel (Frontend)
 
-💎 Why Quoin Works
+💎 Why CounselChain Works
 
 ✔ Trust-first construction intelligence ✔ Strong connection to Stellar blockchain ✔ Easy to compare trusted QSs ✔ Scales to additional market data and contract workflows ✔ Sounds credible to clients, partners, and contractors
 
@@ -44,8 +44,8 @@ Docker AWS / Railway / Render Vercel (Frontend)
 
 Node.js v18 or higher npm / pnpm
 
-installation git clone https://github.com/your-org/quoin
-cd quoin
+installation git clone https://github.com/your-org/CounselChain
+cd CounselChain
 cd Frontend
 npm install
 

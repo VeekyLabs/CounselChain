@@ -1,308 +1,422 @@
-# Quoin
+# CounselChain
 
-**A social marketplace where clients consult Quantity Surveyors, compare construction rates, and get AI-assisted estimates, with every rate, estimate, and payment sealed on the Stellar Network.**
+**Find the right lawyer. Pay securely in XLM. Get legal help you can understand.**
 
-Browse verified QS profiles, ask questions in public threads, book paid consultations in XLM or Stellar USDC, and track live construction rates by region. Every estimate is cryptographically sealed on-chain, and when the project finishes, the QS's accuracy is scored against real costs.
+CounselChain is a legal marketplace built on the [Stellar](https://stellar.org) network. Clients describe their legal problem, lawyers browse open cases that match their skills, and both sides can chat, share documents and settle payments in XLM through milestone-based escrow. A community feed and an AI assistant make legal help easier to reach, and users can earn XLM for useful contributions.
 
-![License: MIT](https://img.shields.io/badge/License-MIT-green) ![Network: Stellar](https://img.shields.io/badge/Network-Stellar-blue) ![Contracts: Soroban](https://img.shields.io/badge/Contracts-Soroban-purple) ![Monorepo: pnpm](https://img.shields.io/badge/Monorepo-pnpm-orange) ![Build: Turborepo](https://img.shields.io/badge/Build-Turborepo-red)
-
----
-
-## What is Quoin?
-
-A *quoin* is the cornerstone at the corner of a wall, the stone every other course is aligned to. Quoin is the trust layer under construction cost advice.
-
-Today, finding a good Quantity Surveyor (QS) and knowing whether their rates are fair is mostly word of mouth. Rates are private, estimates can't be audited, and clients have no way to tell an accurate QS from a confident one.
-
-| Gap in today's market | Quoin's answer |
-|---|---|
-| Rates are opaque and negotiated blind | Public, on-chain **Rate Cards** per QS, comparable by region and work type |
-| No way to verify a QS's credentials or track record | On-chain credential attestations plus a per-QS **Accuracy Score** |
-| Estimates can be quietly revised after the fact | **Estimate Seal**: every BoQ is hash-anchored on Stellar with a timestamp |
-| Cross-border payment friction and disputes | Milestone **escrow** in XLM or Stellar USDC, settled in about 5 seconds |
-| Slow, manual takeoffs and BoQ drafting | **Quoin Copilot** (AI) drafts quantities and benchmarks rates |
-| Material prices go stale between quarterly reports | **Rate Pulse**: a live, staked, peer-verified material and labour price index |
+> **Status:** early-stage / pre-alpha. The design below is the target scope. Everything runs on **Stellar Testnet** only and has **not been audited**. CounselChain does not provide legal advice.
 
 ---
 
-## Core Features
+## Table of contents
 
-### Social and Marketplace
-- QS profiles with specialisations (residential, civil, MEP, roads, fit-out), credentials, and portfolio
-- Public Q&A feed where clients post cost questions and QSs answer, with upvotes, follows, and reputation
-- Private consultations via chat or call, paid per session or per milestone
-- Side-by-side rate comparison across QSs, regions, and work categories
-- Reviews tied to completed on-chain engagements, so only real clients can review
-
-### AI Features (Quoin Copilot)
-| Feature | What it does |
-|---|---|
-| **Smart BoQ Drafting** | Upload drawings or a plain-language brief. Copilot extracts quantities and drafts a Bill of Quantities for the QS to review |
-| **Rate Benchmarking** | Flags any line item priced outside the regional norm, with the Rate Pulse data as evidence |
-| **Client Cost Advisor** | A chat assistant that gives clients a ballpark range, explains construction terms, and recommends suitable QSs |
-| **Anomaly and Fraud Detection** | Detects inflated quantities, copy-pasted estimates, and suspicious review patterns |
-| **QS Match** | Ranks QSs by project type, budget, location, and Accuracy Score |
-
-AI output is always labelled as a draft. A human QS signs off before anything is sealed.
-
-### Unique Feature 1: Estimate Seal + Accuracy Score
-When a QS finalises a BoQ, Quoin hashes it and writes the hash, timestamp, and total to the `EstimateSeal` contract. The estimate can no longer be silently changed.
-
-When the project completes, the client submits the final cost (confirmed by the escrow milestones). The `AccuracyScore` contract compares the estimate to the actual cost and updates the QS's public, tamper-evident score.
-
-> A QS who is repeatedly within 3% of final cost earns a score no marketing can fake.
-
-### Unique Feature 2: Rate Pulse
-A community-verified, staked price index for construction inputs: cement, sand, steel, blocks, timber, plumbing, electrical, and labour trades, by city and country.
-
-- QSs submit observed prices and stake XLM behind them
-- Peer QSs cross-verify. Honest submissions earn Stellar USDC micro-rewards, and outliers or fraud are slashed
-- The result is a daily regional index that feeds Copilot's benchmarking and is open to anyone through the API
+1. [The problem](#the-problem)
+2. [The solution](#the-solution)
+3. [Core features](#core-features)
+4. [Earning XLM](#earning-xlm)
+5. [How it works](#how-it-works)
+6. [Architecture](#architecture)
+7. [Tech stack](#tech-stack)
+8. [Smart contracts](#smart-contracts)
+9. [Data model](#data-model)
+10. [AI assistant](#ai-assistant)
+11. [Security and compliance](#security-and-compliance)
+12. [Project structure](#project-structure)
+13. [Getting started](#getting-started)
+14. [Environment variables](#environment-variables)
+15. [Roadmap](#roadmap)
+16. [Contributing](#contributing)
+17. [Disclaimer](#disclaimer)
+18. [License](#license)
 
 ---
 
-## Monorepo Structure
+## The problem
 
-```
-quoin/
-├── packages/
-│   ├── contracts/      # @quoin/contracts  - Soroban smart contracts (Rust)
-│   ├── copilot/        # @quoin/copilot    - AI service: BoQ drafting, benchmarking, advisor (TypeScript + Python workers)
-│   ├── pulse/          # @quoin/pulse      - Rate Pulse oracle daemon and aggregation node (TypeScript)
-│   ├── api/            # @quoin/api        - Public REST + GraphQL API (Node.js)
-│   └── hub/            # @quoin/hub        - Client and QS social app (Next.js)
-├── docs/               # Architecture, methodology, accuracy-score formula, API reference
-├── scripts/            # Testnet bootstrap, seed data, deploy helpers
-├── audits/             # Smart contract audit reports
-├── pnpm-workspace.yaml
-├── turbo.json
-└── README.md           <- you are here
-```
+- Many people don't know which kind of lawyer they need, or how to find a trustworthy one.
+- Lawyers spend time and money chasing clients, while good cases go unseen.
+- Clients worry about paying upfront and getting poor work, and lawyers worry about not being paid.
+- Cross-border and small-value payments are slow and expensive through banks.
+- Legal information is hard to read, and free guidance is scarce.
 
----
+## The solution
 
-## Packages
+CounselChain connects the two sides in one app:
 
-### @quoin/contracts
-Soroban smart contracts in Rust, deployable to Stellar Testnet and Mainnet.
-
-| Contract | Purpose |
-|---|---|
-| `QSRegistry` | QS identity, credential attestations (e.g. professional body membership), specialisations |
-| `RateCard` | Each QS's published rates by work category and region, versioned and timestamped |
-| `ConsultEscrow` | Holds XLM or USDC for consultations and milestones, releases on client approval, supports dispute resolution |
-| `EstimateSeal` | Anchors the hash, total, and timestamp of every finalised BoQ |
-| `AccuracyScore` | Compares sealed estimates to actual final costs and maintains each QS's score |
-| `RatePulseVault` | Stores staked material and labour price submissions, handles verification and slashing |
-
-```
-packages/contracts/
-├── src/
-│   ├── qs_registry.rs
-│   ├── rate_card.rs
-│   ├── consult_escrow.rs
-│   ├── estimate_seal.rs
-│   ├── accuracy_score.rs
-│   └── rate_pulse_vault.rs
-├── tests/
-├── Cargo.toml
-└── README.md
-```
-**Stack:** Rust, Soroban SDK, Stellar CLI
-
-### @quoin/copilot
-The AI layer. Exposes BoQ drafting, rate benchmarking, the client advisor, and fraud detection to the app and API.
-
-```
-packages/copilot/
-├── src/
-│   ├── boq_drafter.ts      # Drawing/brief -> structured quantities
-│   ├── benchmark.ts        # Compare line items vs Rate Pulse index
-│   ├── advisor.ts          # Client cost-advice chat
-│   ├── matcher.ts          # QS recommendation ranking
-│   └── anomaly.ts          # Inflation / duplicate / review-fraud detection
-├── workers/                # Python workers for drawing parsing
-├── package.json
-└── README.md
-```
-**Stack:** TypeScript, Python, LLM API, vector store for rate and BoQ retrieval
-
-### @quoin/pulse
-A lightweight daemon run by community nodes. Streams `RatePulseVault` events, collects peer verifications, computes the daily regional median with outlier filtering, and publishes the index.
-
-```
-packages/pulse/
-├── src/
-│   ├── listener.ts         # Horizon event streaming
-│   ├── aggregator.ts       # Median + outlier filtering per region/material
-│   ├── submitter.ts        # Soroban contract invocation
-│   └── metrics.ts          # Prometheus exporter
-├── Dockerfile
-└── package.json
-```
-**Stack:** TypeScript, @stellar/stellar-sdk, Horizon API, Docker, Prometheus
-
-### @quoin/api
-Public read layer plus authenticated actions.
-
-```
-GET   /v1/qs                              Search and filter QSs
-GET   /v1/qs/:id                          Profile, rate card, Accuracy Score
-GET   /v1/qs/:id/estimates                Sealed estimates (hash + outcome)
-GET   /v1/rates?region=&category=         Compare QS rate cards
-GET   /v1/pulse/:region                   Latest Rate Pulse index
-GET   /v1/pulse/:region/history?from=&to= Historical index
-POST  /v1/consultations                   Book a consultation (wallet auth)
-POST  /v1/copilot/boq                     Draft a BoQ with AI (wallet auth)
-POST  /v1/estimates/seal                  Seal a finalised estimate (QS wallet)
-```
-**Stack:** Node.js, Fastify, GraphQL Yoga, PostgreSQL, Redis, @stellar/stellar-sdk
-
-### @quoin/hub
-The Next.js social app for clients and Quantity Surveyors.
-
-| Route | Description |
-|---|---|
-| `/` | Feed of trending questions, new QSs, and Rate Pulse highlights |
-| `/qs` | Search and filter surveyors |
-| `/qs/:id` | Profile, rate card, Accuracy Score, reviews, sealed estimates |
-| `/ask` | Post a cost question, or chat with Copilot first |
-| `/consult/:id` | Booking, chat, and escrow status |
-| `/compare` | Side-by-side rate comparison |
-| `/pulse` | Regional material and labour price explorer |
-| `/estimate` | Copilot BoQ drafting workspace for QSs |
-| `/wallet` | Earnings, escrow, and payment history |
-
-**Stack:** Next.js 14, TailwindCSS, @stellar/stellar-sdk, Freighter / LOBSTR / xBull wallet support, Recharts
+- **Clients** post a case, chat with lawyers and pay safely through escrow.
+- **Lawyers** pick the cases that fit their expertise, and build a verified reputation.
+- **Everyone** can join a community feed, ask questions, and get help from an AI assistant.
+- **Stellar** provides fast, low-fee payments, and escrow that releases funds only when work is approved.
 
 ---
 
-## How It Works
+## Core features
 
-```
-Client                 Stellar Ledger                    Quantity Surveyor
-  │                          │                                  │
-  ├─ Browse / compare ──────▶ RateCard + AccuracyScore (read)   │
-  ├─ Book consultation ─────▶ ConsultEscrow.lock()              │
-  │                          │◀──────────── drafts BoQ w/ Copilot┤
-  │                          │◀──────────── EstimateSeal.seal() ─┤  (hash + total)
-  ├─ Approve milestone ─────▶ ConsultEscrow.release() ─────────▶ QS paid (XLM/USDC)
-  │                          │                                  │
-  ├─ Project completes ─────▶ AccuracyScore.record(actual_cost) │
-  │                          │   -> QS Accuracy Score updated   │
+### For clients
+- Create an account and a profile, with optional email and wallet login.
+- **Post a case:** title, category (family, property, employment, business, criminal, immigration, etc.), description, location, budget range, urgency and document attachments.
+- AI-assisted intake that turns a rough story into a clear case summary.
+- Receive proposals from lawyers, compare their profiles, ratings, price and experience, and pick one.
+- Private chat and file sharing with the chosen lawyer.
+- Pay in XLM through milestone escrow, and approve each milestone.
+- Track case status through a timeline.
+- Leave a verified review once a case is closed.
 
-Rate Pulse nodes
-  ├─ Submit + stake ────────▶ RatePulseVault.submit()
-  ├─ Peer-verify ───────────▶ RatePulseVault.verify()
-  └─ Daily regional index ──▶ published on-chain, used by Copilot benchmarking
-```
+### For lawyers
+- Verified profile: bar number, jurisdictions, practice areas, languages, years of experience, fees.
+- **Case board** with filters by category, location, budget and urgency, plus "recommended for you" matching.
+- Send proposals with price, timeline and milestones.
+- Chat with clients, share documents, schedule consultations.
+- Receive XLM payments, with a wallet dashboard and earnings history.
+- Take pro bono cases and earn rewards from the community fund.
+- Build reputation through reviews, completed cases and helpful answers.
+
+### Shared
+- **Real-time chat** (text, files, read receipts, notifications).
+- **Wallet:** send and receive XLM, view balances and transaction history.
+- **Social feed:** posts, comments, likes, follows, topic channels, legal explainers and Q&A.
+- **AI assistant** available in the app (see [AI assistant](#ai-assistant)).
+- Notifications by email and in the app.
+
+### Extra features
+1. **Milestone escrow and disputes:** funds are locked and released step by step, with an arbitration path.
+2. **Verified lawyer badges:** a bar-number check plus a reputation score.
+3. **Document vault with proof of existence:** the hash of each uploaded file is stored on Stellar to prove it existed at a given time. The file itself is never stored on-chain.
+4. **Naira on/off-ramp (planned):** pay in NGN and settle in XLM or USDC through an anchor.
+5. **Local language support:** the interface and AI support English, Pidgin, Yoruba, Hausa and Igbo.
+6. **Case tracker:** court dates, deadlines and reminders.
+7. **Legal aid mode:** free AI guidance for basic rights questions, with a one-tap request for a pro bono lawyer.
 
 ---
 
-## Why Stellar?
+## Earning XLM
 
-- **Fast, low-fee payments.** Consultations can be small (a few dollars), which only works with near-zero fees.
-- **Native stablecoin.** Stellar USDC protects both sides from volatility when quoting construction work.
-- **Cross-border by default.** Clients and surveyors in different countries can transact without a bank intermediary.
-- **Soroban smart contracts.** Escrow, sealing, and scoring logic is open, auditable, and forkable.
-- **Wallet-only onboarding.** Works with any Stellar wallet on a basic smartphone.
-
----
-
-## Token Economics
-
-Quoin has no proprietary token. All value moves in Stellar-native assets.
-
-| Action | Asset | Notes |
+| Who | How they earn | Paid from |
 |---|---|---|
-| Client pays for consultation | XLM or Stellar USDC | Held in escrow, released on approval |
-| Platform fee | 2% of consultation value | Funds the treasury |
-| QS submits a Rate Pulse price (verified) | Stellar USDC | ~$0.03 per verified entry |
-| Peer verifies a Rate Pulse entry | Stellar USDC | ~$0.01 per correct vote |
-| Pulse node operator (daily) | XLM | Small daily emission from treasury |
-| Fraudulent or outlier submission | Stake slashed | Share goes to correct verifiers |
+| Lawyers | Fees for consultations and cases, released by milestone | Client escrow |
+| Lawyers | Pro bono case rewards | Community fund |
+| Lawyers and users | Bounty for the best answer to a legal question | The asker's bounty |
+| Creators | Tips on posts, explainers and replies | Other users |
+| Anyone | Referral reward when an invited user completes a first paid case or consultation | Platform fee pool |
+| Clients | Small reward for a verified review after a case closes | Platform fee pool |
+| Moderators | Reward for reports that are upheld (fake lawyer, scam, misinformation) | Platform fee pool |
 
-Treasury income comes from the platform fee and B2B licensing of the Rate Pulse dataset.
+**Anti-abuse rules:** rewards are only paid for verified actions (a closed paid case, an upheld report, an accepted answer). Rewards have daily caps, new accounts have a cooldown, and suspicious patterns are flagged for review.
+
+**Platform fee:** a small percentage of each escrow payment (configurable, default 2%) funds the community pool for pro bono, referrals and rewards.
 
 ---
 
-## Getting Started
+## How it works
+
+```
+Client posts case ──► Case board ──► Lawyers send proposals
+        │                                   │
+        ▼                                   ▼
+ AI intake & matching            Client picks a lawyer
+                                            │
+                                            ▼
+                              Escrow created, client funds in XLM
+                                            │
+                      Chat + documents + milestones completed
+                                            │
+                          Client approves ──► XLM released
+                                            │
+                             Reviews and reputation updated
+```
+
+If there's a disagreement, either side can open a dispute. An arbitrator reviews the evidence and the contract splits the funds accordingly.
+
+---
+
+## Architecture
+
+```
+┌──────────────┐     HTTPS / WebSocket      ┌────────────────────┐
+│  Web client  │ ◄────────────────────────► │      API server    │
+│  (Next.js)   │                            │  (Node / NestJS)   │
+└──────┬───────┘                            └─────┬────────┬─────┘
+       │ Freighter                                │        │
+       ▼                                          ▼        ▼
+┌──────────────┐                          ┌──────────┐ ┌───────────┐
+│   Stellar    │ ◄── Soroban RPC/Horizon ─┤ Indexer  │ │ PostgreSQL│
+│  Testnet     │                          │ (events) │ │  + Redis  │
+│  + Soroban   │                          └──────────┘ └───────────┘
+└──────────────┘                                 │
+                                           ┌─────┴──────┐
+                                           │ AI service │
+                                           │ (LLM API)  │
+                                           └────────────┘
+```
+
+- **Web client:** UI, wallet connection, real-time chat.
+- **API server:** authentication, cases, proposals, chat, feed, notifications and the rewards engine.
+- **Indexer:** watches Soroban contract events and Stellar payments, and keeps the database in sync.
+- **AI service:** a separate module for intake, matching, summaries and Q&A, with guardrails.
+- **Storage:** documents live in encrypted object storage. Only hashes go on-chain.
+
+---
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Frontend | Next.js (App Router), React, TypeScript, Tailwind CSS, shadcn/ui |
+| Wallet | Freighter via Stellar Wallets Kit |
+| Backend | Node.js with NestJS (or Fastify), TypeScript |
+| Database | PostgreSQL (Prisma ORM), Redis for caching and queues |
+| Real-time | WebSockets (Socket.IO) |
+| Blockchain | Stellar SDK, Soroban smart contracts in Rust |
+| AI | An LLM API behind a provider-agnostic service layer |
+| Storage | S3-compatible object storage (encrypted) |
+| Auth | Email and password or magic link, plus SEP-10 wallet sign-in |
+| Tooling | pnpm workspaces, ESLint, Prettier, Vitest, GitHub Actions |
+
+---
+
+## Smart contracts
+
+Written in Rust for Soroban, in `/contracts`:
+
+1. **`case-escrow`**
+   - `create(case_id, client, lawyer, token, milestones[])`
+   - `fund(case_id)`: the client deposits the full amount
+   - `release(case_id, milestone_index)`: the client approves and pays the lawyer, minus the platform fee
+   - `open_dispute(case_id)`, `resolve(case_id, split)`: the arbitrator decides
+   - `refund(case_id)`: for unstarted or cancelled cases
+2. **`reputation`**
+   - Records the outcome of closed cases and verified reviews, and computes a score that can't be edited by the parties.
+3. **`rewards-pool`**
+   - Holds the community fund, and pays out bounties, pro bono rewards and referrals on instruction from an authorized backend signer, with per-day limits.
+4. **`doc-registry`**
+   - Stores `hash + timestamp + owner` for document proof of existence.
+
+All contracts must be tested against Testnet, fuzzed, and reviewed before any mainnet use.
+
+---
+
+## Data model
+
+Main entities (simplified):
+
+- `User` (id, role: client | lawyer | admin, email, wallet_address, language, created_at)
+- `LawyerProfile` (user_id, bar_number, jurisdictions[], practice_areas[], bio, rate, verified_at)
+- `Case` (id, client_id, title, category, description, location, budget_min, budget_max, urgency, status, summary_ai)
+- `Proposal` (id, case_id, lawyer_id, price, timeline, milestones[], status)
+- `Engagement` (id, case_id, lawyer_id, escrow_contract_id, status)
+- `Milestone` (id, engagement_id, title, amount, status)
+- `Conversation` and `Message` (conversation_id, sender_id, body, attachments, read_at)
+- `Document` (id, owner_id, case_id, storage_key, sha256, on_chain_tx)
+- `Post`, `Comment`, `Reaction`, `Follow`, `Channel`
+- `Bounty` (id, question_post_id, amount, status, winner_id)
+- `Transaction` (id, type, from, to, amount, tx_hash, status)
+- `Reward` (id, user_id, kind, amount, reason, tx_hash)
+- `Review` (id, engagement_id, rating, text)
+- `Report` (id, reporter_id, target, reason, status)
+- `Notification`
+
+---
+
+## AI assistant
+
+The AI is used for:
+
+- **Case intake:** turn a free-text story into a structured case with category, key facts and missing details.
+- **Lawyer matching:** rank lawyers by category, jurisdiction, language, budget and past results.
+- **Plain-language explainers:** simplify a document or clause, and answer "what are my options?" style questions.
+- **Chat helper:** draft replies, summarise long conversations and extract action items.
+- **Translation:** between English, Pidgin, Yoruba, Hausa and Igbo.
+
+**Guardrails**
+- A visible notice on every AI answer: *"This is general information, not legal advice."*
+- The AI never replaces a lawyer and suggests booking a consultation for serious issues.
+- Sensitive data is minimised before it is sent to a model, and users can opt out of AI processing.
+- Answers are logged without personal data to improve quality, and users can report bad answers.
+
+---
+
+## Security and compliance
+
+- **Keys:** the app never stores users' secret keys. Users sign with their own wallet.
+- **Backend signer:** the rewards signer is kept in a secrets manager, with spending limits and rotation.
+- **Data protection:** encryption in transit and at rest, access controls on case files, and audit logs. Follow the Nigeria Data Protection Act (NDPA) and applicable local rules.
+- **Confidentiality:** chats and documents are visible only to the participants. Document hashes on-chain reveal nothing about content.
+- **Lawyer verification:** check bar numbers and identity before showing the verified badge.
+- **KYC and payments:** holding and moving funds may need KYC/AML and local licensing. Confirm the regulatory position before any production launch.
+- **Abuse prevention:** rate limits, reporting tools, moderation queue and reward caps.
+- **Smart contracts:** unit and property tests, an independent audit before mainnet.
+
+---
+
+## Project structure
+
+```
+counselchain/
+├── apps/
+│   ├── web/                # Next.js frontend
+│   └── api/                # NestJS backend (REST + WebSocket)
+├── packages/
+│   ├── ui/                 # Shared UI components
+│   ├── sdk/                # TypeScript client for the contracts
+│   └── config/             # Shared ESLint, TS and Tailwind config
+├── contracts/
+│   ├── case-escrow/
+│   ├── reputation/
+│   ├── rewards-pool/
+│   └── doc-registry/
+├── services/
+│   ├── indexer/            # Soroban/Horizon event indexer
+│   └── ai/                 # AI intake, matching and Q&A service
+├── docs/                   # Architecture notes and design docs
+├── .github/workflows/      # CI
+├── .env.example
+└── README.md
+```
+
+---
+
+## Getting started
 
 ### Prerequisites
-- Node.js 20 or later
-- pnpm 9 or later
-- Rust stable and the Stellar CLI
-- A funded Stellar Testnet account (create one with Stellar Laboratory or `stellar keys generate --fund`)
-- API key for your chosen LLM provider (for `@quoin/copilot`)
+
+- Node.js 20+ and pnpm
+- Rust and the Stellar CLI (for contracts)
+- PostgreSQL 15+ and Redis
+- A Stellar Testnet account and the [Freighter](https://www.freighter.app/) wallet extension
 
 ### Install
+
 ```bash
-git clone https://github.com/your-org/quoin.git
-cd quoin
+git clone https://github.com/<your-org>/counselchain.git
+cd counselchain
 pnpm install
-cp .env.example .env     # add Stellar keys + LLM key
+cp .env.example .env
 ```
 
-### Run in development
+### Database
+
 ```bash
-pnpm dev                                     # everything via Turborepo
-pnpm --filter @quoin/hub dev                # app only
-pnpm --filter @quoin/pulse start:testnet    # Rate Pulse node on Testnet
+pnpm --filter api prisma migrate dev
+pnpm --filter api prisma db seed
 ```
+
+### Contracts (Testnet)
+
+```bash
+cd contracts/case-escrow
+stellar contract build
+stellar contract deploy \
+  --wasm target/wasm32v1-none/release/case_escrow.wasm \
+  --source <your-identity> --network testnet
+```
+
+Add the deployed contract IDs to `.env`.
+
+### Run
+
+```bash
+pnpm dev            # starts web, api and indexer
+```
+
+- Web: http://localhost:3000
+- API: http://localhost:4000
 
 ### Test
+
 ```bash
-cd packages/contracts && cargo test
-pnpm turbo test
-pnpm turbo lint
+pnpm test           # frontend and backend tests
+cargo test          # contract tests, run inside each contracts/* folder
 ```
 
-### Deploy contracts to Testnet
-```bash
-cd packages/contracts
-stellar contract build
-bash ../../scripts/deploy_testnet.sh
+---
+
+## Environment variables
+
 ```
+# App
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+API_URL=http://localhost:4000
+JWT_SECRET=change-me
+
+# Database
+DATABASE_URL=postgresql://user:pass@localhost:5432/counselchain
+REDIS_URL=redis://localhost:6379
+
+# Stellar
+STELLAR_NETWORK=testnet
+HORIZON_URL=https://horizon-testnet.stellar.org
+SOROBAN_RPC_URL=https://soroban-testnet.stellar.org
+ESCROW_CONTRACT_ID=
+REPUTATION_CONTRACT_ID=
+REWARDS_CONTRACT_ID=
+DOC_REGISTRY_CONTRACT_ID=
+REWARDS_SIGNER_SECRET=      # keep in a secrets manager, never commit
+
+# AI
+AI_PROVIDER=
+AI_API_KEY=
+
+# Storage and email
+S3_ENDPOINT=
+S3_BUCKET=
+S3_ACCESS_KEY=
+S3_SECRET_KEY=
+EMAIL_API_KEY=
+```
+
+Never commit real keys. Use Testnet funds only.
 
 ---
 
 ## Roadmap
 
-| Phase | Milestone |
-|---|---|
-| 1 | Contracts (`QSRegistry`, `RateCard`, `ConsultEscrow`) and Testnet app with profiles and booking |
-| 2 | `EstimateSeal`, Copilot BoQ drafting, rate comparison |
-| 3 | `AccuracyScore` and review system tied to completed engagements |
-| 4 | Rate Pulse oracle network, staking, and public index API |
-| 5 | Mainnet launch, security audit, mobile-first PWA, regional expansion |
+**Phase 1: MVP (Testnet)**
+- Accounts, lawyer profiles and verification flow
+- Case posting, case board and proposals
+- Chat and file sharing
+- XLM wallet connection and milestone escrow
+- Basic reviews
 
----
+**Phase 2: Community and AI**
+- Social feed, comments, follows and channels
+- AI intake, matching and plain-language explainers
+- Tips, answer bounties and referral rewards
+- Notifications by email
 
-## Security
+**Phase 3: Trust and growth**
+- Dispute and arbitration flow
+- Document vault with proof of existence
+- Pro bono pool and legal aid mode
+- Local language support
+- Case tracker and reminders
 
-- Contract audit: pending, with reports to be published in `audits/`
-- AI output is advisory only and never auto-sealed or auto-paid
-- Escrow disputes route to a multi-party arbiter set, with the logic open in `ConsultEscrow`
-- Responsible disclosure: `security@your-domain.example`
+**Phase 4: Production**
+- Security audit of the contracts
+- Naira on/off-ramp through an anchor
+- Mobile app
+- Regulatory review and mainnet launch
 
 ---
 
 ## Contributing
 
-```bash
-git checkout -b feat/your-feature
-pnpm turbo test
-pnpm turbo lint
-# open a PR against main
-```
-See `CONTRIBUTING.md` and `docs/architecture.md`.
+Contributions are welcome.
+
+1. Fork the repository and create a branch: `git checkout -b feat/my-change`
+2. Follow the code style (`pnpm lint`) and add tests for new behaviour.
+3. Use clear commit messages (Conventional Commits recommended).
+4. Open a pull request describing what changed and why.
+
+Look for issues labelled `good first issue` and `help wanted`. Please report security issues privately to the maintainers rather than in a public issue.
+
+---
+
+## Disclaimer
+
+CounselChain is a software platform that connects clients and independent lawyers. It is not a law firm, and nothing on the platform, including AI-generated content, is legal advice. Lawyers are responsible for their own licensing and professional conduct. The project runs on a test network and is provided as is, without warranty.
 
 ---
 
 ## License
 
-MIT, 2026 Quoin Contributors
-
----
-
-*Built on Stellar. Powered by Soroban. Honest numbers for everything we build.*
+MIT, see [LICENSE](./LICENSE).
