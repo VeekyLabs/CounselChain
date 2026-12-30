@@ -64,6 +64,16 @@ impl TokenContract {
         let from_balance = storage::balance_of(&env, &from);
         assert!(from_balance >= amount, "Insufficient balance");
 
+        // A self-transfer must not change the balance: writing both sides
+        // from the same snapshot would otherwise inflate the balance.
+        if from == to {
+            env.events().publish(
+                (symbol_short!("transfer"), from.clone(), to),
+                amount,
+            );
+            return;
+        }
+
         let to_balance = storage::balance_of(&env, &to);
 
         storage::set_balance(&env, &from, &(from_balance - amount));
@@ -86,6 +96,15 @@ impl TokenContract {
 
         let from_balance = storage::balance_of(&env, &from);
         assert!(from_balance >= amount, "Insufficient balance");
+
+        if from == to {
+            env.events().publish(
+                (symbol_short!("transfer"), from.clone(), to),
+                amount,
+            );
+            return;
+        }
+
         let to_balance = storage::balance_of(&env, &to);
 
         storage::set_balance(&env, &from, &(from_balance - amount));
