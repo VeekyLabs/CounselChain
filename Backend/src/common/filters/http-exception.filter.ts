@@ -113,17 +113,15 @@ export class HttpExceptionFilter implements ExceptionFilter {
       const status = exception.getStatus();
       const res = exception.getResponse();
       const defaultMessage = getDefaultErrorMessage(status);
+      const fallbackMessage =
+        this.defaultMessageForStatus(status) ?? 'Request failed';
 
       // ValidationPipe returns { message: string[], statusCode, error }
-      let rawMessage: unknown;
+      let rawMessage: unknown = exception.message;
       let details: unknown = null;
 
       if (typeof res === 'object' && res !== null) {
         const resObj = res as Record<string, unknown>;
-        rawMessage = resObj.message;
-        const fallbackMessage =
-          this.defaultMessageForStatus(status) ?? 'Request failed';
-
         if (Array.isArray(resObj.message)) {
           const messages = resObj.message
             .map((item) => this.normalizeMessage(item, ''))
@@ -134,39 +132,25 @@ export class HttpExceptionFilter implements ExceptionFilter {
           } else {
             rawMessage = undefined;
           }
-        } else if (resObj.details !== undefined) {
-          details = resObj.details;
-        }
-      } else {
-        rawMessage = res;
-          message = messages.length > 0 ? messages.join('; ') : fallbackMessage;
-          details = messages.length > 0 ? messages : null;
         } else {
-          message = this.normalizeMessage(
-            resObj.message ?? exception.message,
-            fallbackMessage,
-          );
+          rawMessage = resObj.message ?? exception.message;
           details = resObj.details ?? null;
         }
-      } else {
-        message = this.normalizeMessage(
-          res,
-          this.defaultMessageForStatus(status) ?? 'Request failed',
-        );
+      } else if (typeof res === 'string') {
+        rawMessage = res;
       }
 
       // Never expose internal details for server-side failures.
       const message =
         status >= 500
           ? defaultMessage
-          : this.normalizeMessage(rawMessage ?? exception.message, defaultMessage);
+          : this.normalizeMessage(rawMessage ?? exception.message, fallbackMessage);
 
       return {
         success: false,
         statusCode: status,
         errorCode: this.httpStatusToErrorCode(status),
-        message:
-          message === 'Http Exception' ? defaultMessage : message,
+        message: message === 'Http Exception' ? fallbackMessage : message,
         details,
         correlationId,
         timestamp,
@@ -190,7 +174,6 @@ export class HttpExceptionFilter implements ExceptionFilter {
       success: false,
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       errorCode: ApiErrorCode.INTERNAL_SERVER_ERROR,
-      message: getDefaultErrorMessage(HttpStatus.INTERNAL_SERVER_ERROR),
       message: isProduction ? genericMessage : safeMessage,
       details: null,
       correlationId,
