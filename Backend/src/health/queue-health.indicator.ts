@@ -43,17 +43,20 @@ export class QueueHealthIndicator {
         this.indexMarketNewsQueue,
       ];
 
-      let totalWaiting = 0;
-      let totalFailed = 0;
-
-      for (const queue of queues) {
-        const [waiting, failed] = await withTimeout(
-          Promise.all([queue.getWaitingCount(), queue.getFailedCount()]),
-          QUEUE_PROBE_TIMEOUT_MS,
-        );
-        totalWaiting += waiting;
-        totalFailed += failed;
-      }
+      // Probe every queue in parallel with its own deadline so one slow
+      // queue does not multiply the readiness latency.
+      const counts = await Promise.all(
+        queues.map((queue) =>
+          withTimeout(
+            Promise.all([queue.getWaitingCount(), queue.getFailedCount()]),
+            QUEUE_PROBE_TIMEOUT_MS,
+          ),
+        ),
+      );
+      const totalFailed = counts.reduce(
+        (sum, [, failed]) => sum + failed,
+        0,
+      );
 
       const responseTimeMs = Date.now() - start;
 
@@ -73,8 +76,9 @@ export class QueueHealthIndicator {
         queueCount: queues.length,
         failedCount: totalFailed,
       };
-    } catch (err: any) {
-      this.logger.warn(`Queue health check failed: ${err.message}`);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      this.logger.warn(`Queue health check failed: ${message}`);
       return {
         status: 'error',
         message: 'Queue unavailable',
