@@ -1,11 +1,11 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import Navbar from "../../components/Navbar";
 
 // Backend API URL (falls back to localhost during development)
 const API_BASE_URL =
-process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:3000";
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:3000";
 const REGISTRIES_PER_PAGE = 10;
 
 // Default form values used when creating a new ABI registry entry
@@ -74,8 +74,11 @@ async function fetchRegistries(signal?: AbortSignal): Promise<RegistrySummary[]>
     cache: "no-store",
     signal,
   });
-  const payload = await response.json();
-  return Array.isArray(payload) ? payload : [];
+  if (!response.ok) {
+    throw new Error(`Failed to load ABI registry (${response.status})`);
+  }
+  const payload: unknown = await response.json();
+  return Array.isArray(payload) ? (payload as RegistrySummary[]) : [];
 }
 
 function registryStatus(items: RegistrySummary[]) {
@@ -127,40 +130,32 @@ export default function AbiAdminPage() {
     });
   }
 
-  async function loadRegistries(): Promise<RegistrySummary[]> {
-    try {
-      const items = await fetchRegistries();
-      setRegistries(items);
-      setRegistryPage(1);
-      setStatus(registryStatus(items));
-      return items;
-    } catch {
-      setStatus("Unable to load ABI registry. Check the backend URL.");
-      return [];
-    }
-  }
-
-  // Subscribe to the initial registry list once on mount. State is only touched
-  // from the promise callback (never synchronously in the effect body), so no
-  // cascading render is triggered. The abort controller drops responses that
-  // arrive after unmount.
-  useEffect(() => {
-    const controller = new AbortController();
-
-    fetchRegistries(controller.signal)
-      .then((items) => {
+  const loadRegistries = useCallback(
+    async (signal?: AbortSignal): Promise<RegistrySummary[]> => {
+      try {
+        const items = await fetchRegistries(signal);
+        if (signal?.aborted) return [];
         setRegistries(items);
         setRegistryPage(1);
         setStatus(registryStatus(items));
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) {
+        return items;
+      } catch {
+        if (!signal?.aborted) {
           setStatus("Unable to load ABI registry. Check the backend URL.");
         }
-      });
+        return [];
+      }
+    },
+    [],
+  );
 
+  // Load the registry list once on mount. The abort controller drops responses
+  // that arrive after unmount.
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadRegistries(controller.signal);
     return () => controller.abort();
-  }, []);
+  }, [loadRegistries]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
