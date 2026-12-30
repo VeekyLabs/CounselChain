@@ -24,7 +24,13 @@ pub struct AcademyPrerequisitesContract;
 #[contractimpl]
 impl AcademyPrerequisitesContract {
     /// Set the admin allowed to write prerequisite rules.
+    ///
+    /// Can only be called once; a second call would let any caller replace
+    /// the stored admin.
     pub fn initialize(env: Env, admin: Address) {
+        if env.storage().instance().has(&ADMIN) {
+            panic!("already initialized");
+        }
         env.storage().instance().set(&ADMIN, &admin);
     }
 
