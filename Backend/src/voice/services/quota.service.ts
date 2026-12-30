@@ -92,13 +92,9 @@ export class QuotaService {
     const rpmKey = this.getRpmKey(userId, now);
 
     const [monthlyUsage, sessionUsage, rpmUsage] = await Promise.all([
-      this.redisService.client
-        .get(monthKey)
-        .then((v) => parseInt(v || '0', 10)),
-      this.redisService.client
-        .get(sessionKey)
-        .then((v) => parseInt(v || '0', 10)),
-      this.redisService.client.get(rpmKey).then((v) => parseInt(v || '0', 10)),
+      this.readCounter(monthKey),
+      this.readCounter(sessionKey),
+      this.readCounter(rpmKey),
     ]);
 
     return {
@@ -184,9 +180,7 @@ export class QuotaService {
     try {
       const now = new Date();
       const monthKey = this.getMonthKey(userId, now);
-      const currentUsage = await this.redisService.client
-        .get(monthKey)
-        .then((v) => parseInt(v || '0', 10));
+      const currentUsage = await this.readCounter(monthKey);
 
       if (currentUsage >= limit) {
         this.logger.warn(
@@ -218,7 +212,8 @@ export class QuotaService {
       const customLimit = await this.redisService.client.get(limitKey);
 
       if (customLimit) {
-        return parseInt(customLimit, 10);
+        const parsed = this.parseCounter(customLimit);
+        if (parsed > 0) return parsed;
       }
       return this.defaultConfig.monthlyLimit;
     } catch (error) {
@@ -243,10 +238,10 @@ export class QuotaService {
     const customLimit = await this.redisService.client.get(
       `${this.MONTHLY_QUOTA_PREFIX}${userId}:limit`,
     );
-    const effectiveLimit = customLimit ? parseInt(customLimit, 10) : limit;
+    const parsedCustomLimit = customLimit ? this.parseCounter(customLimit) : 0;
+    const effectiveLimit = parsedCustomLimit > 0 ? parsedCustomLimit : limit;
 
-    const currentUsage = await this.redisService.client.get(monthKey);
-    const usage = parseInt(currentUsage || '0', 10);
+    const usage = await this.readCounter(monthKey);
 
     if (usage >= effectiveLimit) {
       this.logger.warn(
@@ -264,8 +259,7 @@ export class QuotaService {
     limit: number,
   ): Promise<void> {
     const sessionKey = this.getSessionKey(sessionId);
-    const currentUsage = await this.redisService.client.get(sessionKey);
-    const usage = parseInt(currentUsage || '0', 10);
+    const usage = await this.readCounter(sessionKey);
 
     if (usage >= limit) {
       this.logger.warn(
@@ -284,8 +278,7 @@ export class QuotaService {
     limit: number,
   ): Promise<void> {
     const rpmKey = this.getRpmKey(userId, now);
-    const currentUsage = await this.redisService.client.get(rpmKey);
-    const usage = parseInt(currentUsage || '0', 10);
+    const usage = await this.readCounter(rpmKey);
 
     if (usage >= limit) {
       this.logger.warn(`User ${userId} exceeded RPM limit: ${usage}/${limit}`);
@@ -294,6 +287,16 @@ export class QuotaService {
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
+  }
+
+  /** Parse a Redis counter, treating missing or corrupt values as 0. */
+  private parseCounter(raw: string | null): number {
+    const parsed = parseInt(raw ?? '0', 10);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+  }
+
+  private async readCounter(key: string): Promise<number> {
+    return this.parseCounter(await this.redisService.client.get(key));
   }
 
   private async incrementWithExpiry(
