@@ -50,44 +50,15 @@ export class ApiError extends Error {
   constructor(message: string, status: number) {
     super(message);
     this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 /** Trimmed token, or null when the value cannot be a bearer token. */
 export function normalizeToken(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const token = value.trim();
   return token && !/\s/.test(token) ? token : null;
-}
-
-async function postJson<T>(path: string, payload: unknown): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  const body = (await response.json().catch(() => null)) as
-    | { data?: T; message?: string }
-    | null;
-  if (!response.ok) {
-    throw new Error(body?.message || `Request failed (${response.status})`);
-  }
-  return (body?.data ?? body) as T;
-}
-
-export interface NonceChallenge {
-  nonce: string;
-  /** Exact text the wallet has to sign. */
-  message: string;
-}
-
-export function requestNonce(publicKey: string): Promise<NonceChallenge> {
-  return postJson<NonceChallenge>("/auth/nonce", { publicKey });
-}
-
-export function walletLogin(credentials: {
-  publicKey: string;
-  signature: string;
-  nonce: string;
-}): Promise<{ accessToken: string }> {
-  return postJson<{ accessToken: string }>("/auth/wallet/login", credentials);
 }
 
 /**
@@ -162,6 +133,8 @@ export function parseUser(value: unknown): User {
     avatarUrl: (u.avatarUrl as string | undefined) ?? null,
     wallets: wallets as Wallet[],
   };
+}
+
 /** How a failed wallet login should be presented to the user. */
 export type NonceOutcome = "expired" | "used" | "invalid" | "signature" | "other";
 
@@ -200,7 +173,11 @@ export function describeAuthError(err: unknown): string {
 type Envelope<T> = { data?: T; message?: string; errorCode?: string } & Partial<T>;
 
 /** POST JSON and unwrap the standard `{ data }` envelope, raising AuthError on failure. */
-async function postJson<T>(path: string, payload: unknown, signal?: AbortSignal): Promise<T> {
+async function postJson<T>(
+  path: string,
+  payload: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   const res = await fetch(`${API_BASE_URL}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -225,13 +202,16 @@ async function postJson<T>(path: string, payload: unknown, signal?: AbortSignal)
 
 export interface NonceChallenge {
   nonce: string;
-  /** Exact text the wallet must sign. */
+  /** Exact text the wallet has to sign. */
   message: string;
   expiresAt: string;
 }
 
 /** `POST /auth/nonce` — issue a one-time challenge for `publicKey`. */
-export function requestNonce(publicKey: string, signal?: AbortSignal): Promise<NonceChallenge> {
+export function requestNonce(
+  publicKey: string,
+  signal?: AbortSignal,
+): Promise<NonceChallenge> {
   return postJson<NonceChallenge>("/auth/nonce", { publicKey }, signal);
 }
 
@@ -362,8 +342,6 @@ export interface RegistrationFields {
   email: string;
   publicKey: string;
 }
-
-/** The form in the shape the API expects. */
 
 /**
  * FE-15: trim and uppercase a pasted StrKey before login.
