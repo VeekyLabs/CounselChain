@@ -21,6 +21,14 @@ const NAV_LINKS = [
 ] as const;
 
 const NOTIFICATION_STORAGE_KEY = "quoin:notifications";
+const NOTIFICATIONS_UPDATED_EVENT = "quoin:notifications-updated";
+const MAX_VISIBLE_NOTIFICATION_COUNT = 99;
+
+function formatNotificationBadge(count: number): string {
+  return count > MAX_VISIBLE_NOTIFICATION_COUNT
+    ? `${MAX_VISIBLE_NOTIFICATION_COUNT}+`
+    : String(count);
+}
 
 function getUnreadNotificationCount(): number {
   try {
@@ -60,6 +68,57 @@ function isActiveHref(href: string, pathname: string, hash: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+function desktopLinkClassName(active: boolean): string {
+  return `relative text-sm font-medium transition-colors ${
+    active
+      ? "text-white after:absolute after:-bottom-1.5 after:left-0 after:h-0.5 after:w-full after:rounded-full after:bg-white"
+      : "text-white/75 hover:text-white"
+  }`;
+}
+
+function mobileLinkClassName(active: boolean): string {
+  return `block rounded-xl px-4 py-2 text-sm font-medium transition-colors ${
+    active
+      ? "bg-white/20 text-white"
+      : "text-white/75 hover:bg-white/10 hover:text-white"
+  }`;
+}
+
+function NavLinks({
+  pathname,
+  hash,
+  listClassName,
+  linkClassName,
+  onNavigate,
+}: {
+  pathname: string;
+  hash: string;
+  listClassName: string;
+  linkClassName: (active: boolean) => string;
+  onNavigate?: () => void;
+}) {
+  return (
+    <ul className={listClassName}>
+      {NAV_LINKS.map(({ label, href }) => {
+        const active = isActiveHref(href, pathname, hash);
+
+        return (
+          <li key={label}>
+            <Link
+              href={href}
+              aria-current={active ? "page" : undefined}
+              className={linkClassName(active)}
+              onClick={onNavigate}
+            >
+              {label}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -81,10 +140,10 @@ export default function Navbar() {
     const refreshCount = () => setUnreadNotificationCount(getUnreadNotificationCount());
     refreshCount();
     window.addEventListener("storage", refreshCount);
-    window.addEventListener("quoin:notifications-updated", refreshCount);
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, refreshCount);
     return () => {
       window.removeEventListener("storage", refreshCount);
-      window.removeEventListener("quoin:notifications-updated", refreshCount);
+      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, refreshCount);
     };
   }, []);
 
@@ -126,27 +185,12 @@ export default function Navbar() {
           Quoin
         </Link>
 
-        <ul className="hidden items-center gap-6 md:flex lg:gap-8">
-          {NAV_LINKS.map(({ label, href }) => {
-            const active = isActiveHref(href, pathname, hash);
-
-            return (
-              <li key={label}>
-                <Link
-                  href={href}
-                  aria-current={active ? "page" : undefined}
-                  className={`relative text-sm font-medium transition-colors ${
-                    active
-                      ? "text-white after:absolute after:-bottom-1.5 after:left-0 after:h-0.5 after:w-full after:rounded-full after:bg-white"
-                      : "text-white/75 hover:text-white"
-                  }`}
-                >
-                  {label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <NavLinks
+          pathname={pathname}
+          hash={hash}
+          listClassName="hidden items-center gap-6 md:flex lg:gap-8"
+          linkClassName={desktopLinkClassName}
+        />
 
         <div className="hidden items-center gap-3 md:flex">
           <Link
@@ -157,7 +201,7 @@ export default function Navbar() {
             <span aria-hidden="true">🔔</span>
             {unreadNotificationCount > 0 && (
               <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-red-500 px-1 text-center text-[10px] font-bold leading-5 text-white">
-                {unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}
+                {formatNotificationBadge(unreadNotificationCount)}
               </span>
             )}
           </Link>
@@ -218,28 +262,13 @@ export default function Navbar() {
         hidden={!mobileMenuOpen}
         className="mx-auto mt-2 max-w-6xl rounded-2xl bg-primary px-6 pb-4 md:hidden"
       >
-        <ul className="flex flex-col gap-2 py-4">
-          {NAV_LINKS.map(({ label, href }) => {
-            const active = isActiveHref(href, pathname, hash);
-
-            return (
-              <li key={label}>
-                <Link
-                  href={href}
-                  aria-current={active ? "page" : undefined}
-                  className={`block rounded-xl px-4 py-2 text-sm font-medium transition-colors ${
-                    active
-                      ? "bg-white/20 text-white"
-                      : "text-white/75 hover:bg-white/10 hover:text-white"
-                  }`}
-                  onClick={closeMobileMenu}
-                >
-                  {label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <NavLinks
+          pathname={pathname}
+          hash={hash}
+          listClassName="flex flex-col gap-2 py-4"
+          linkClassName={mobileLinkClassName}
+          onNavigate={closeMobileMenu}
+        />
         <Link
           href="#connect-wallet"
           className="inline-block rounded-full border border-white/20 bg-[#333] px-5 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
