@@ -4,10 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Navbar from "../components/Navbar";
 import {
-  API_BASE_URL,
   isValidStellarPublicKey,
   normalizeRegistration,
-  serverFieldErrors,
+  normalizeToken,
   classifyAuthError,
   describeAuthError,
   requestNonce,
@@ -207,29 +206,11 @@ export default function RegisterPage() {
     setPhase("requesting");
     const { id, signal } = startRequest();
     try {
-      const res = await fetch(`${API_BASE_URL}/auth/nonce`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        // The nonce endpoint accepts only publicKey and rejects extra fields.
-        body: JSON.stringify({
-          publicKey: normalizeRegistration(values).publicKey,
-        }),
-      });
-      const body = (await res.json()) as {
-        message?: string;
-        details?: unknown;
-        data?: { message?: string; nonce?: string };
-      };
-      if (!res.ok) {
-        const fieldErrors = serverFieldErrors(body);
-        if (Object.keys(fieldErrors).length > 0) {
-          setErrors(fieldErrors);
-          return;
-        }
-        throw new Error(body.message || `Request failed (${res.status})`);
-      }
-      setNonceMessage(body.data?.message ?? body.data?.nonce ?? "Nonce issued.");
-      const issued = await requestNonce(values.publicKey.trim(), signal);
+      // The nonce endpoint accepts only publicKey and rejects extra fields.
+      const issued = await requestNonce(
+        normalizeRegistration(values).publicKey,
+        signal,
+      );
       if (!isCurrent(id)) return;
       setChallenge(issued);
       setPhase("challenge");
@@ -272,14 +253,16 @@ export default function RegisterPage() {
     try {
       const result = await walletLogin(
         {
-          publicKey: values.publicKey.trim(),
+          publicKey: normalizeRegistration(values).publicKey,
           signature: signature.trim(),
           nonce: challenge.nonce,
         },
         signal,
       );
       if (!isCurrent(id)) return;
-      setToken(result.accessToken);
+      const token = normalizeToken(result.accessToken);
+      if (!token) throw new Error("The server did not return a usable token.");
+      setToken(token);
       discardChallenge();
       setPhase("done");
     } catch (err) {
