@@ -305,6 +305,8 @@ impl UpgradeableMessagingContract {
         executor: Address,
         cb_config: CircuitBreakerConfig,
     ) -> Result<(), MessagingError> {
+        admin.require_auth();
+
         let init_key = symbol_short!("init");
         if env.storage().persistent().has(&init_key) {
             return Err(MessagingError::Unauthorized);
