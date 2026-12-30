@@ -5,6 +5,10 @@ const FOOTER_LINKS = [
   { label: "ABI Admin", href: "/admin/abis" },
 ] as const;
 
+const EXTERNAL_LINKS = [
+  { label: "GitHub", href: "https://github.com/SkyyNineCrew/Quoin" },
+] as const;
+
 export default function Footer() {
   return (
     <footer className="mt-auto border-t border-white/10 bg-black px-6 py-8 text-white">
@@ -22,16 +26,18 @@ export default function Footer() {
                 </Link>
               </li>
             ))}
-            <li>
-              <a
-                className="transition-colors hover:text-white"
-                href="https://github.com/SkyyNineCrew/Quoin"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                GitHub
-              </a>
-            </li>
+            {EXTERNAL_LINKS.map(({ label, href }) => (
+              <li key={href}>
+                <a
+                  className="transition-colors hover:text-white"
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {label}
+                </a>
+              </li>
+            ))}
           </ul>
         </nav>
       </div>
