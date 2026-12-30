@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { isValidStellarPublicKey } from '../../app/lib/auth';
+import {
+  isValidStellarPublicKey,
+  normalizeWalletPublicKey,
+} from '../../app/lib/auth';
 
 export interface LoginFormProps {
   onSubmit?: (credentials: {
@@ -17,11 +20,13 @@ const FIELD_ORDER: FieldKey[] = ['publicKey', 'signature', 'nonce'];
 /**
  * Normalize a pasted public key for validation/login:
  * trim surrounding whitespace and uppercase (StrKey is case-insensitive in
- * practice but G-keys are stored uppercase). Signature and nonce are left
- * exactly as the user provided them so the signed message stays valid.
+ * practice but G-keys are stored uppercase). Delegates to the shared helper
+ * in app/lib/auth so every form normalizes keys the same way. Signature and
+ * nonce are left exactly as the user provided them so the signed message
+ * stays valid.
  */
 export function normalizePublicKeyInput(raw: string): string {
-  return raw.trim().toUpperCase();
+  return normalizeWalletPublicKey(raw);
 }
 
 function validate(values: Record<FieldKey, string>): FieldErrors {
