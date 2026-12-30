@@ -72,6 +72,14 @@ function UserAvatar({ user }: { user: User }) {
 
 function CopyKeyButton({ publicKey }: { publicKey: string }) {
   const [status, setStatus] = useState("");
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    },
+    [],
+  );
 
   const copy = async () => {
     try {
@@ -80,7 +88,8 @@ function CopyKeyButton({ publicKey }: { publicKey: string }) {
     } catch {
       setStatus("Copy failed");
     }
-    setTimeout(() => setStatus(""), 2000);
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => setStatus(""), 2000);
   };
 
   return (
@@ -106,9 +115,21 @@ export default function ProfilePage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [newToken, setNewToken] = useState("");
+  const [publicKey, setPublicKey] = useState("");
+  const [signature, setSignature] = useState("");
+  const [challenge, setChallenge] = useState<NonceChallenge | null>(null);
+  const [isSigningIn, setIsSigningIn] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const hydratedRef = useRef(false);
+  // Set synchronously so a double-click / repeated Enter can't start a second
+  // request before the loading state re-renders the button as disabled.
+  const inFlightRef = useRef(false);
   const requestRef = useRef<AbortController | null>(null);
+  const tokenInputRef = useRef<HTMLInputElement | null>(null);
 
-  const loadUser = useCallback(async (tokenValue: string) => {
+  const loadUser = useCallback(async (tokenValue: string): Promise<boolean> => {
+    if (inFlightRef.current) return false;
+    inFlightRef.current = true;
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
@@ -116,11 +137,12 @@ export default function ProfilePage() {
     setError(null);
     try {
       const current = await fetchCurrentUser(tokenValue, controller.signal);
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) return false;
       setUser(current);
+      return true;
     } catch (err) {
       // Left the page, signed out, or started a newer request.
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) return false;
       setUser(null);
       if (isUnauthorized(err)) {
         removeToken();
@@ -131,57 +153,29 @@ export default function ProfilePage() {
           err instanceof Error ? err.message : "Failed to load user profile",
         );
       }
-    } finally {
-      if (!controller.signal.aborted) setIsLoading(false);
-  const [publicKey, setPublicKey] = useState("");
-  const [signature, setSignature] = useState("");
-  const [challenge, setChallenge] = useState<NonceChallenge | null>(null);
-  const [isSigningIn, setIsSigningIn] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const hydratedRef = useRef(false);
-  // Set synchronously so a double-click / repeated Enter can't start a second
-  // sign-in before the `isLoading` re-render disables the button.
-  const inFlightRef = useRef(false);
-  const tokenInputRef = useRef<HTMLInputElement | null>(null);
-
-  const loadUser = useCallback(async (tokenValue: string) => {
-    if (inFlightRef.current) return false;
-    inFlightRef.current = true;
-    setIsLoading(true);
-    setError(null);
-    try {
-      const current = await fetchCurrentUser(tokenValue);
-      setUser(current);
-      return true;
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to load user profile",
-      );
-      setUser(null);
-      removeToken();
       return false;
     } finally {
-      // Always release the guard so a failed attempt can be retried.
       inFlightRef.current = false;
-      setIsLoading(false);
+      if (!controller.signal.aborted) setIsLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    const stored = getToken();
     if (hydratedRef.current) return;
     hydratedRef.current = true;
 
     const stored = normalizeToken(getToken());
-    if (!stored) removeToken();
-    if (stored) {
+    if (!stored) {
+      removeToken();
+    } else {
       void loadUser(stored);
     }
     return () => requestRef.current?.abort();
   }, [loadUser]);
 
-  const handleLogin = async (event: React.FormEvent) => {
+  const handleWalletLogin = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (inFlightRef.current) return;
     const key = normalizeWalletPublicKey(publicKey);
     if (!key || (challenge && !signature.trim())) return;
     if (!isValidStellarPublicKey(key)) {
@@ -191,6 +185,7 @@ export default function ProfilePage() {
     }
     setPublicKey(key);
 
+    inFlightRef.current = true;
     setIsSigningIn(true);
     setError(null);
     setNotice(null);
@@ -224,16 +219,25 @@ export default function ProfilePage() {
       }
       setError(message);
     } finally {
+      inFlightRef.current = false;
       setIsSigningIn(false);
+    }
+  };
+
+  const handleTokenLogin = async (event: React.FormEvent) => {
+    event.preventDefault();
     if (inFlightRef.current) return;
-    const value = newToken.trim();
+    const value = normalizeToken(newToken);
     if (!value) {
       tokenInputRef.current?.focus();
       return;
     }
-    setToken(value);
     const ok = await loadUser(value);
-    if (!ok) {
+    if (ok) {
+      setToken(value);
+      setNewToken("");
+      setNotice("Signed in.");
+    } else {
       // Leave the entered token in place and return focus to it so the user
       // can correct it and submit again.
       tokenInputRef.current?.focus();
@@ -248,6 +252,7 @@ export default function ProfilePage() {
     setUser(null);
     setError(null);
     setNotice(null);
+    setNewToken("");
     setChallenge(null);
     setSignature("");
     router.replace("/");
@@ -266,13 +271,17 @@ export default function ProfilePage() {
         )}
 
         {!isLoading && error && !user && (
-          <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-6 py-4 text-red-300 mb-6">
+          <div
+            id="profile-login-error"
+            role="alert"
+            className="rounded-2xl border border-red-500/30 bg-red-500/10 px-6 py-4 text-red-300 mb-6"
+          >
             {error}
             {getToken() && (
               <button
                 type="button"
                 onClick={() => {
-                  const stored = getToken();
+                  const stored = normalizeToken(getToken());
                   if (stored) void loadUser(stored);
                 }}
                 className="ml-3 underline"
@@ -280,12 +289,6 @@ export default function ProfilePage() {
                 Retry
               </button>
             )}
-          <div
-            id="profile-login-error"
-            role="alert"
-            className="rounded-2xl border border-red-500/30 bg-red-500/10 px-6 py-4 text-red-300 mb-6"
-          >
-            {error} You can correct the token and try again.
           </div>
         )}
 
@@ -296,7 +299,10 @@ export default function ProfilePage() {
         )}
 
         {!user && (
-          <section id="wallet-login" className="rounded-2xl border border-white/10 bg-black/20 px-6 py-8 mb-6">
+          <section
+            id="wallet-login"
+            className="rounded-2xl border border-white/10 bg-black/20 px-6 py-8 mb-6"
+          >
             <h2 className="text-lg font-semibold mb-2">
               Log in to view your profile
             </h2>
@@ -304,7 +310,7 @@ export default function ProfilePage() {
               Enter your Stellar public key, sign the message we give you with
               that wallet, then paste the signature.
             </p>
-            <form onSubmit={handleLogin} className="flex flex-col gap-3">
+            <form onSubmit={handleWalletLogin} className="flex flex-col gap-3">
               <label htmlFor="public-key" className="text-sm font-medium">
                 Stellar public key
               </label>
@@ -321,27 +327,6 @@ export default function ProfilePage() {
                 autoComplete="off"
                 spellCheck={false}
                 className="w-full rounded-2xl border border-white/10 bg-black/50 px-4 py-3 text-sm outline-none placeholder:text-white/30 focus:border-cyan-400/40"
-            <form
-              onSubmit={handleLogin}
-              aria-busy={isLoading}
-              className="flex flex-col gap-3 md:flex-row md:gap-4"
-            >
-              <label htmlFor="access-token" className="sr-only">
-                Access token
-              </label>
-              <input
-                ref={tokenInputRef}
-                id="access-token"
-                type="text"
-                value={newToken}
-                readOnly={isLoading}
-                autoComplete="off"
-                spellCheck={false}
-                aria-invalid={error && !user ? true : undefined}
-                aria-describedby={error && !user ? "profile-login-error" : undefined}
-                onChange={(event) => setNewToken(event.target.value)}
-                placeholder="Paste access token..."
-                className="flex-1 mt-2 w-full rounded-2xl border border-white/10 bg-black/50 px-4 py-3 text-sm outline-none placeholder:text-white/30 focus:border-cyan-400/40"
               />
 
               {challenge && (
@@ -367,8 +352,7 @@ export default function ProfilePage() {
               <button
                 type="submit"
                 disabled={isSigningIn || isLoading}
-                disabled={isLoading}
-                aria-busy={isLoading}
+                aria-busy={isSigningIn}
                 className="rounded-full bg-cyan-300 px-6 py-3 text-sm font-semibold text-black transition hover:bg-cyan-200 disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {isSigningIn
@@ -378,6 +362,44 @@ export default function ProfilePage() {
                     : "Get message to sign"}
               </button>
             </form>
+
+            <details className="mt-6">
+              <summary className="cursor-pointer text-sm text-white/60 hover:text-white">
+                Use an access token instead
+              </summary>
+              <form
+                onSubmit={handleTokenLogin}
+                aria-busy={isLoading}
+                className="mt-3 flex flex-col gap-3 md:flex-row md:gap-4"
+              >
+                <label htmlFor="access-token" className="sr-only">
+                  Access token
+                </label>
+                <input
+                  ref={tokenInputRef}
+                  id="access-token"
+                  type="text"
+                  value={newToken}
+                  readOnly={isLoading}
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-invalid={error && !user ? true : undefined}
+                  aria-describedby={
+                    error && !user ? "profile-login-error" : undefined
+                  }
+                  onChange={(event) => setNewToken(event.target.value)}
+                  placeholder="Paste access token..."
+                  className="flex-1 w-full rounded-2xl border border-white/10 bg-black/50 px-4 py-3 text-sm outline-none placeholder:text-white/30 focus:border-cyan-400/40"
+                />
+                <button
+                  type="submit"
+                  disabled={isLoading}
+                  className="rounded-full border border-white/20 px-6 py-3 text-sm font-semibold text-white transition hover:border-white/40 disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {isLoading ? "Signing in..." : "Sign in"}
+                </button>
+              </form>
+            </details>
           </section>
         )}
 
@@ -388,15 +410,14 @@ export default function ProfilePage() {
                 <UserAvatar user={user} />
                 <div>
                   <h2 className="text-lg font-semibold">
-                    {user.username?.trim() ||
-                      user.email?.trim() ||
-                      "Unnamed user"}
+                    {getDisplayName(user)}
                   </h2>
                   <p className="text-sm text-white/60 truncate max-w-xs">
                     {user.id}
                   </p>
                 </div>
                 <button
+                  type="button"
                   onClick={handleLogout}
                   className="ml-auto text-sm text-white/70 hover:text-white underline"
                 >
@@ -427,60 +448,60 @@ export default function ProfilePage() {
             </section>
 
             <section className="rounded-2xl border border-white/10 bg-black/20 px-6 py-6">
-                <h3 className="text-sm font-semibold text-white/60 uppercase tracking-wider mb-3">
-                  Connected wallets
-                  {user.wallets && user.wallets.length > 0
-                    ? ` (${user.wallets.length})`
-                    : ""}
-                </h3>
-                {user.wallets && user.wallets.length > 0 ? (
-                  <div className="grid gap-3">
-                    {user.wallets.map((wallet: Wallet) => (
-                      <div
-                        key={wallet.id}
-                        className="rounded-xl border border-white/10 bg-black/50 p-3 text-sm"
-                      >
-                        <div className="flex flex-wrap justify-between items-center gap-2 mb-1">
-                          <span
-                            className="wallet-key font-mono text-xs text-cyan-300"
-                            aria-label={`${wallet.isPrimary ? "Primary wallet" : "Wallet"} public key ${wallet.publicKey}`}
-                          >
-                            {wallet.publicKey}
-                          </span>
-                          <CopyKeyButton publicKey={wallet.publicKey} />
-                          {wallet.isPrimary && (
-                            <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded">
-                              Primary
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2 text-xs text-white/50">
-                          <span>Last used:</span>
-                          <span className="truncate">
-                            {formatDateTime(wallet.lastUsed)}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="wallet-empty-state" role="status">
-                    <p className="text-sm text-white/80">
-                      No wallet is connected to this account yet.
-                    </p>
-                    <p className="mt-2 text-sm text-white/50">
-                      Connect a Stellar wallet to sign in faster next time and
-                      manage on-chain activity from Quoin.
-                    </p>
-                    <a
-                      href="#wallet-login"
-                      className="mt-4 inline-flex rounded-full border border-cyan-400/40 bg-cyan-500/10 px-4 py-2 text-sm font-medium text-cyan-300 hover:bg-cyan-500/20"
+              <h3 className="text-sm font-semibold text-white/60 uppercase tracking-wider mb-3">
+                Connected wallets
+                {user.wallets && user.wallets.length > 0
+                  ? ` (${user.wallets.length})`
+                  : ""}
+              </h3>
+              {user.wallets && user.wallets.length > 0 ? (
+                <div className="grid gap-3">
+                  {user.wallets.map((wallet: Wallet) => (
+                    <div
+                      key={wallet.id}
+                      className="rounded-xl border border-white/10 bg-black/50 p-3 text-sm"
                     >
-                      Connect a wallet
-                    </a>
-                  </div>
-                )}
-              </section>
+                      <div className="flex flex-wrap justify-between items-center gap-2 mb-1">
+                        <span
+                          className="wallet-key font-mono text-xs text-cyan-300"
+                          aria-label={`${wallet.isPrimary ? "Primary wallet" : "Wallet"} public key ${wallet.publicKey}`}
+                        >
+                          {wallet.publicKey}
+                        </span>
+                        <CopyKeyButton publicKey={wallet.publicKey} />
+                        {wallet.isPrimary && (
+                          <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded">
+                            Primary
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 text-xs text-white/50">
+                        <span>Last used:</span>
+                        <span className="truncate">
+                          {formatDateTime(wallet.lastUsed)}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="wallet-empty-state" role="status">
+                  <p className="text-sm text-white/80">
+                    No wallet is connected to this account yet.
+                  </p>
+                  <p className="mt-2 text-sm text-white/50">
+                    Connect a Stellar wallet to sign in faster next time and
+                    manage on-chain activity from Quoin.
+                  </p>
+                  <a
+                    href="#wallet-login"
+                    className="mt-4 inline-flex rounded-full border border-cyan-400/40 bg-cyan-500/10 px-4 py-2 text-sm font-medium text-cyan-300 hover:bg-cyan-500/20"
+                  >
+                    Connect a wallet
+                  </a>
+                </div>
+              )}
+            </section>
           </>
         )}
       </div>
