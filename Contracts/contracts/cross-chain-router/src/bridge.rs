@@ -38,6 +38,7 @@ pub enum BridgeError {
     MessageNotVerified = 3009,
     MessageAlreadyProcessed = 3010,
     WrongDestination = 3011,
+    InvalidAmount = 3012,
 }
 
 /// Storage key marking a withdrawal message as consumed (keyed by message hash).
@@ -85,6 +86,9 @@ impl StellaraBridge {
         validate_address(&asset);
         validate_address(&recipient);
         from.require_auth();
+        if amount <= 0 {
+            panic_with_error!(&env, BridgeError::InvalidAmount);
+        }
         let config: BridgeConfig = Self::get_config_internal(&env);
         if config.is_paused {
             panic!("Bridge paused");
@@ -132,6 +136,9 @@ impl StellaraBridge {
     ) -> BytesN<32> {
         validate_address(&to);
         validate_address(&asset);
+        if amount <= 0 {
+            panic_with_error!(&env, BridgeError::InvalidAmount);
+        }
         let config: BridgeConfig = Self::get_config_internal(&env);
         if config.is_paused {
             panic!("Bridge paused");
