@@ -76,6 +76,7 @@ impl StakingRewardsContract {
         staking_token: Address,
         reward_token: Address,
     ) -> Result<(), ContractError> {
+        admin.require_auth();
         if env.storage().instance().has(&storage_keys::ADMIN) {
             return Err(ContractError::AlreadyInitialized);
         }
@@ -521,6 +522,8 @@ impl StakingRewardsContract {
 
     /// Check if the caller is admin
     fn require_admin(env: &Env, admin: &Address) -> Result<(), ContractError> {
+        admin.require_auth();
+
         let stored_admin: Address = env
             .storage()
             .instance()
