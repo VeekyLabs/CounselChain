@@ -4,7 +4,7 @@ use soroban_sdk::{
     Address, Bytes, BytesN, Env, Map, Symbol, Vec,
     contracterror,
 };
-use shared::governance::GovernanceManager;
+use shared::governance::{GovernanceManager, GovernanceRole};
 use shared::acl::{ACL, PERMISSION_PROPOSE};
 use shared::events::{
     extended_topics, HubCreatedEvent, DataEntryAddedEvent,
@@ -236,6 +236,7 @@ impl IdentityHubContract {
         metadata: Map<Symbol, Symbol>,
     ) -> Symbol {
         caller.require_auth();
+        Self::require_controller(&env, &caller, &hub_id);
         let mut hub = Self::load_hub(&env, &hub_id).unwrap_or_else(|| panic!("Hub not found"));
 
         let entry_id = Self::count_symbol(&env, hub.data_entries.len() as u64, "d");
@@ -269,6 +270,7 @@ impl IdentityHubContract {
         expires_at: Option<u64>,
     ) -> Symbol {
         caller.require_auth();
+        Self::require_controller(&env, &caller, &hub_id);
         let mut hub = Self::load_hub(&env, &hub_id).unwrap_or_else(|| panic!("Hub not found"));
 
         if !hub.data_entries.iter().any(|e| e.id == data_entry_id) {
@@ -299,6 +301,7 @@ impl IdentityHubContract {
 
     pub fn revoke_permission(env: Env, caller: Address, hub_id: Symbol, permission_id: Symbol) {
         caller.require_auth();
+        Self::require_controller(&env, &caller, &hub_id);
         let mut hub = Self::load_hub(&env, &hub_id).unwrap_or_else(|| panic!("Hub not found"));
 
         let mut updated = Vec::new(&env);
@@ -330,6 +333,7 @@ impl IdentityHubContract {
         caller.require_auth();
 
         let hub_id = Self::get_hub_by_owner(env.clone(), presenter_did.clone());
+        Self::require_controller(&env, &caller, &hub_id);
         let hub = Self::load_hub(&env, &hub_id).unwrap_or_else(|| panic!("Hub not found"));
 
         if !hub.data_entries.iter().any(|e| e.id == data_entry_id) {
@@ -448,6 +452,7 @@ impl IdentityHubContract {
     /// Update KYC level for a hub (admin only)
     pub fn update_kyc_level(env: Env, caller: Address, hub_id: Symbol, kyc_level: KycLevel) -> Result<(), IdentityHubError> {
         caller.require_auth();
+        GovernanceManager::require_role(&env, &caller, GovernanceRole::Admin);
         let mut hub = Self::load_hub(&env, &hub_id).unwrap_or_else(|| panic!("Hub not found"));
 
         hub.kyc_level = kyc_level;
@@ -468,10 +473,20 @@ impl IdentityHubContract {
     pub fn get_account_age_days(env: Env, hub_id: Symbol) -> u64 {
         let hub = Self::load_hub(&env, &hub_id).unwrap_or_else(|| panic!("Hub not found"));
         let now = env.ledger().timestamp();
-        (now - hub.created_at) / 86400
+        now.saturating_sub(hub.created_at) / 86400
     }
 
     // ── Internal helpers ──────────────────────────────────────────────────
+
+    /// Only the hub's current controller may manage its entries, permissions
+    /// and selective disclosures.
+    fn require_controller(env: &Env, caller: &Address, hub_id: &Symbol) {
+        let controller = Self::load_controller(env, hub_id)
+            .unwrap_or_else(|| panic!("Hub not found"));
+        if caller != &controller {
+            panic!("Unauthorized");
+        }
+    }
 
     fn load_controller(env: &Env, hub_id: &Symbol) -> Option<Address> {
         let m: Map<Symbol, Address> = env.storage().persistent()
