@@ -93,6 +93,7 @@ impl SocialRewardsContract {
     /// Initialize the social rewards contract.
     /// `reward_token` is the SEP-41 token used for reward payouts.
     pub fn init(env: Env, admin: Address, reward_token: Address) -> Result<(), RewardError> {
+        admin.require_auth();
         let init_key = symbol_short!("init");
         if env.storage().persistent().has(&init_key) {
             return Err(RewardError::Unauthorized);
