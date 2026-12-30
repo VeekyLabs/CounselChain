@@ -475,33 +475,26 @@ export default function ProfilePage() {
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 text-xs text-white/50">
-                        <span>Last used:</span>
-                        <span className="truncate">
-                          {formatDateTime(wallet.lastUsed)}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="wallet-empty-state" role="status">
-                  <p className="text-sm text-white/80">
-                    No wallet is connected to this account yet.
-                  </p>
-                  <p className="mt-2 text-sm text-white/50">
-                    Connect a Stellar wallet to sign in faster next time and
-                    manage on-chain activity from Quoin.
-                  </p>
-                  <a
-                    href="#wallet-login"
-                    className="mt-4 inline-flex rounded-full border border-cyan-400/40 bg-cyan-500/10 px-4 py-2 text-sm font-medium text-cyan-300 hover:bg-cyan-500/20"
-                  >
-                    Connect a wallet
-                  </a>
-                </div>
-              )}
-            </section>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="wallet-empty-state" role="status">
+                    <p className="text-sm text-white/80">
+                      No wallet is connected to this account yet.
+                    </p>
+                    <p className="mt-2 text-sm text-white/50">
+                      Connect a Stellar wallet to sign in faster next time and
+                      manage on-chain activity from CounselChain.
+                    </p>
+                    <a
+                      href="#wallet-login"
+                      className="mt-4 inline-flex rounded-full border border-cyan-400/40 bg-cyan-500/10 px-4 py-2 text-sm font-medium text-cyan-300 hover:bg-cyan-500/20"
+                    >
+                      Connect a wallet
+                    </a>
+                  </div>
+                )}
+              </section>
           </>
         )}
       </div>

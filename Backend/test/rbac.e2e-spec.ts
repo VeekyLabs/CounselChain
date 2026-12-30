@@ -123,13 +123,13 @@ describe('JWT issuer and audience enforcement', () => {
 
   it('configures passport-jwt to verify configured issuer and audience', () => {
     const strategy = createStrategy({
-      JWT_ISSUER: 'quoin',
-      JWT_AUDIENCE: 'quoin-api',
+      JWT_ISSUER: 'CounselChain',
+      JWT_AUDIENCE: 'CounselChain-api',
     });
 
     const options = (strategy as any)._verifOpts;
-    expect(options.issuer).toBe('quoin');
-    expect(options.audience).toBe('quoin-api');
+    expect(options.issuer).toBe('CounselChain');
+    expect(options.audience).toBe('CounselChain-api');
   });
 
   it('omits issuer and audience verification when not configured', () => {
@@ -141,7 +141,7 @@ describe('JWT issuer and audience enforcement', () => {
   });
 
   it('rejects a token with a mismatched issuer', async () => {
-    const strategy = createStrategy({ JWT_ISSUER: 'quoin' });
+    const strategy = createStrategy({ JWT_ISSUER: 'CounselChain' });
 
     await expect(
       strategy.validate({ sub: 'user-1', iss: 'someone-else' } as any),
@@ -150,7 +150,7 @@ describe('JWT issuer and audience enforcement', () => {
   });
 
   it('rejects a token missing the configured audience', async () => {
-    const strategy = createStrategy({ JWT_AUDIENCE: 'quoin-api' });
+    const strategy = createStrategy({ JWT_AUDIENCE: 'CounselChain-api' });
 
     await expect(
       strategy.validate({ sub: 'user-1' } as any),
@@ -159,7 +159,7 @@ describe('JWT issuer and audience enforcement', () => {
   });
 
   it('rejects a token with a mismatched audience', async () => {
-    const strategy = createStrategy({ JWT_AUDIENCE: 'quoin-api' });
+    const strategy = createStrategy({ JWT_AUDIENCE: 'CounselChain-api' });
 
     await expect(
       strategy.validate({ sub: 'user-1', aud: 'other-api' } as any),
@@ -173,15 +173,15 @@ describe('JWT issuer and audience enforcement', () => {
       isActive: true,
     });
     const strategy = createStrategy({
-      JWT_ISSUER: 'quoin',
-      JWT_AUDIENCE: 'quoin-api',
+      JWT_ISSUER: 'CounselChain',
+      JWT_AUDIENCE: 'CounselChain-api',
     });
 
     await expect(
       strategy.validate({
         sub: 'user-1',
-        iss: 'quoin',
-        aud: 'quoin-api',
+        iss: 'CounselChain',
+        aud: 'CounselChain-api',
       } as any),
     ).resolves.toMatchObject({ id: 'user-1' });
   });

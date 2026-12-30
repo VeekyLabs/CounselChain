@@ -14,7 +14,7 @@ export default function Footer() {
     <footer className="mt-auto border-t border-white/10 bg-black px-6 py-8 text-white">
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-5 sm:flex-row">
         <Link href="/" className="text-lg font-semibold">
-          Quoin
+          CounselChain
         </Link>
 
         <nav aria-label="Footer navigation">
@@ -26,6 +26,16 @@ export default function Footer() {
                 </Link>
               </li>
             ))}
+            <li>
+              <a
+                className="transition-colors hover:text-white"
+                href="https://github.com/VeekyLabs/CounselChain"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                GitHub
+              </a>
+            </li>
             {EXTERNAL_LINKS.map(({ label, href }) => (
               <li key={href}>
                 <a

@@ -20,15 +20,7 @@ const NAV_LINKS = [
   { label: "ABI Admin", href: "/admin/abis" },
 ] as const;
 
-const NOTIFICATION_STORAGE_KEY = "quoin:notifications";
-const NOTIFICATIONS_UPDATED_EVENT = "quoin:notifications-updated";
-const MAX_VISIBLE_NOTIFICATION_COUNT = 99;
-
-function formatNotificationBadge(count: number): string {
-  return count > MAX_VISIBLE_NOTIFICATION_COUNT
-    ? `${MAX_VISIBLE_NOTIFICATION_COUNT}+`
-    : String(count);
-}
+const NOTIFICATION_STORAGE_KEY = "CounselChain:notifications";
 
 function getUnreadNotificationCount(): number {
   try {
@@ -140,10 +132,10 @@ export default function Navbar() {
     const refreshCount = () => setUnreadNotificationCount(getUnreadNotificationCount());
     refreshCount();
     window.addEventListener("storage", refreshCount);
-    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, refreshCount);
+    window.addEventListener("CounselChain:notifications-updated", refreshCount);
     return () => {
       window.removeEventListener("storage", refreshCount);
-      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, refreshCount);
+      window.removeEventListener("CounselChain:notifications-updated", refreshCount);
     };
   }, []);
 
@@ -182,7 +174,7 @@ export default function Navbar() {
     >
       <nav className="mx-auto flex max-w-6xl items-center justify-between rounded-full bg-primary px-6 py-3 sm:px-8 sm:py-4">
         <Link href="/" className="text-lg font-bold text-black sm:text-xl">
-          Quoin
+          CounselChain
         </Link>
 
         <NavLinks
