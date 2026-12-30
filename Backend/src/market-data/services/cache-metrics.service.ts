@@ -9,12 +9,14 @@ export class CacheMetricsService {
 
   constructor(private readonly cacheService: MarketCacheService) {}
 
-  /**
-   * Get cache statistics for a specific namespace
-   */
-  async getNamespaceStats(namespace: CacheNamespace): Promise<CacheStatsDto> {
-    const stats = await this.cacheService.getStats(namespace);
-
+  private toStatsDto(stats: {
+    hits: number;
+    misses: number;
+    hitRate: number;
+    totalKeys: number;
+    expirations?: number;
+    namespace: string;
+  }): CacheStatsDto {
     return {
       hits: stats.hits,
       misses: stats.misses,
@@ -24,6 +26,14 @@ export class CacheMetricsService {
       namespace: stats.namespace,
       timestamp: new Date(),
     };
+  }
+
+  /**
+   * Get cache statistics for a specific namespace
+   */
+  async getNamespaceStats(namespace: CacheNamespace): Promise<CacheStatsDto> {
+    const stats = await this.cacheService.getStats(namespace);
+    return this.toStatsDto(stats);
   }
 
   /**
@@ -38,17 +48,8 @@ export class CacheMetricsService {
   }> {
     const overallStats = await this.cacheService.getOverallStats();
 
-    const namespaceStats: CacheStatsDto[] = overallStats.namespaces.map(
-      (ns) => ({
-        hits: ns.hits,
-        misses: ns.misses,
-        hitRate: ns.hitRate,
-        totalKeys: ns.totalKeys,
-        expirations: ns.expirations ?? 0,
-        namespace: ns.namespace,
-        timestamp: new Date(),
-      }),
-    );
+    const namespaceStats: CacheStatsDto[] =
+      overallStats.namespaces.map((ns) => this.toStatsDto(ns));
 
     return {
       totalHits: overallStats.totalHits,

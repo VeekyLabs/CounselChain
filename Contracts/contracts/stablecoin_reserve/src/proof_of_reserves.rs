@@ -1,5 +1,5 @@
 use crate::{ReserveAsset, ReserveError};
-use soroban_sdk::{contracttype, symbol_short, Address, BytesN, Env, Map, Symbol, Vec};
+use soroban_sdk::{symbol_short, Address, BytesN, Env, Symbol, Vec};
 
 const MERKLE_TREES: Symbol = symbol_short!("merkle_trees");
 const PROOF_GENERATION_TIME: Symbol = symbol_short!("proof_time");
@@ -14,16 +14,21 @@ pub struct MerkleProof {
 pub fn generate_daily_proof(env: Env) -> Result<BytesN<32>, ReserveError> {
     let now = env.ledger().timestamp();
 
-    // Check if proof was already generated today
-    if let Some(last_generation) = env.storage().instance().get(&PROOF_GENERATION_TIME) {
-        let days_since_last = (now - last_generation) / (24 * 60 * 60);
+    // Check if proof was already generated today. Use saturating_sub so a
+    // clock value earlier than the stored timestamp cannot underflow.
+    if let Some(last_generation) = env
+        .storage()
+        .instance()
+        .get::<Symbol, u64>(&PROOF_GENERATION_TIME)
+    {
+        let days_since_last = now.saturating_sub(last_generation) / (24 * 60 * 60);
         if days_since_last == 0 {
             return Err(ReserveError::InvalidMerkleProof);
         }
     }
 
-    // Get current reserve assets
-    let assets = env
+    // Require the reserve asset list to be initialised.
+    let _assets: Vec<ReserveAsset> = env
         .storage()
         .instance()
         .get(&symbol_short!("reserve_assets"))

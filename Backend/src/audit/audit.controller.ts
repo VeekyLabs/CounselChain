@@ -1,4 +1,11 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  DefaultValuePipe,
+  Get,
+  ParseIntPipe,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { AuditService } from './audit.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../guards/roles.guard';
@@ -13,15 +20,17 @@ export class AuditController {
   @Get('logs')
   @Roles(Role.ADMIN)
   async getLogs(
-    @Query('page') page?: number,
-    @Query('limit') limit?: number,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit: number,
     @Query('action_type') action_type?: string,
     @Query('actor_id') actor_id?: string,
     @Query('entity_id') entity_id?: string,
     @Query('from') from?: string,
     @Query('to') to?: string,
   ) {
-    return this.auditService.getLogs(page, limit, {
+    const safePage = Math.max(1, page);
+    const safeLimit = Math.min(Math.max(1, limit), 100);
+    return this.auditService.getLogs(safePage, safeLimit, {
       action_type,
       actor_id,
       entity_id,

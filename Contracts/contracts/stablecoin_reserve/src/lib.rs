@@ -254,6 +254,11 @@ impl StablecoinReserveContract {
     }
 
     pub fn mint(env: Env, amount: u128) -> Result<(), ReserveError> {
+        ensure_not_paused(&env)?;
+        if !shared::governance::has_role(env.clone(), env.invoker(), GovernanceRole::Admin) {
+            return Err(ReserveError::Unauthorized);
+        }
+
         reserve_tracking::mint(env.clone(), amount)?;
 
         env.events().publish(

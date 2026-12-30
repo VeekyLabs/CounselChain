@@ -38,12 +38,18 @@ export interface ResponseEnvelope<T = unknown> {
  */
 @Injectable()
 export class ResponseEnvelopeInterceptor<T>
-  implements NestInterceptor<T, ResponseEnvelope<T>>
+  implements NestInterceptor<T, ResponseEnvelope<T> | T>
 {
   intercept(
     context: ExecutionContext,
     next: CallHandler<T>,
-  ): Observable<ResponseEnvelope<T>> {
+  ): Observable<ResponseEnvelope<T> | T> {
+    // WebSocket/RPC handlers have no HTTP request or response to read, so
+    // pass their payloads through untouched.
+    if (context.getType() !== 'http') {
+      return next.handle();
+    }
+
     const ctx = context.switchToHttp();
     const request = ctx.getRequest<Request>();
     const response = ctx.getResponse<{ statusCode: number }>();

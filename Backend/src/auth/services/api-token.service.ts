@@ -32,19 +32,11 @@ export class ApiTokenService {
     // Hash the token for storage
     const hashedToken = await bcrypt.hash(plainToken, this.SALT_ROUNDS);
 
-    // Calculate expiration
-    let expiresAt: Date | null = null;
-    if (expiresInDays) {
-      expiresAt = new Date();
-      expiresAt.setDate(expiresAt.getDate() + expiresInDays);
-    } else {
-      const defaultDays = this.configService.get(
-        'API_TOKEN_DEFAULT_EXPIRY_DAYS',
-        90,
-      );
-      expiresAt = new Date();
-      expiresAt.setDate(expiresAt.getDate() + defaultDays);
-    }
+    // Calculate expiration. ConfigService returns env values as strings, so
+    // coerce and validate the default before adding it to the date.
+    const expiryDays = this.resolveExpiryDays(expiresInDays);
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + expiryDays);
 
     const apiToken = this.apiTokenRepository.create({
       token: hashedToken,
@@ -63,6 +55,21 @@ export class ApiTokenService {
       id: saved.id,
       expiresAt: saved.expiresAt ?? null,
     };
+  }
+
+  private resolveExpiryDays(expiresInDays?: number): number {
+    if (
+      typeof expiresInDays === 'number' &&
+      Number.isFinite(expiresInDays) &&
+      expiresInDays > 0
+    ) {
+      return expiresInDays;
+    }
+
+    const configured = Number(
+      this.configService.get('API_TOKEN_DEFAULT_EXPIRY_DAYS', 90),
+    );
+    return Number.isFinite(configured) && configured > 0 ? configured : 90;
   }
 
   async validateApiToken(

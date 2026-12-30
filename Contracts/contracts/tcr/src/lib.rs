@@ -46,6 +46,16 @@ pub struct ChallengeResolved {
     pub timestamp: u64,
 }
 
+/// Storage keys namespaced by record type so listing IDs and challenge IDs
+/// can never overwrite each other when their numeric counters collide.
+fn listing_key(listing_id: u32) -> (Symbol, u32) {
+    (symbol_short!("listing"), listing_id)
+}
+
+fn challenge_key(challenge_id: u32) -> (Symbol, u32) {
+    (symbol_short!("challenge"), challenge_id)
+}
+
 #[contract]
 pub struct TCRContract;
 
@@ -70,7 +80,9 @@ impl TCRContract {
             expiry: env.ledger().timestamp() + 604800,
         };
 
-        env.storage().instance().set(&listing_count, &listing);
+        env.storage()
+            .instance()
+            .set(&listing_key(listing_count), &listing);
         env.storage()
             .instance()
             .set(&symbol_short!("L_COUNT"), &listing_count);
@@ -95,7 +107,7 @@ impl TCRContract {
         let mut listing: Listing = env
             .storage()
             .instance()
-            .get(&listing_id)
+            .get(&listing_key(listing_id))
             .expect("Listing not found");
         assert!(
             listing.status == ListingStatus::Pending,
@@ -123,8 +135,12 @@ impl TCRContract {
         listing.status = ListingStatus::Challenged;
         listing.challenge_id = challenge_count;
 
-        env.storage().instance().set(&listing_id, &listing);
-        env.storage().instance().set(&challenge_count, &challenge);
+        env.storage()
+            .instance()
+            .set(&listing_key(listing_id), &listing);
+        env.storage()
+            .instance()
+            .set(&challenge_key(challenge_count), &challenge);
         env.storage()
             .instance()
             .set(&symbol_short!("C_COUNT"), &challenge_count);
@@ -149,7 +165,7 @@ impl TCRContract {
         let mut challenge: Challenge = env
             .storage()
             .instance()
-            .get(&challenge_id)
+            .get(&challenge_key(challenge_id))
             .expect("Challenge not found");
         assert!(!challenge.resolved, "Challenge already resolved");
         assert!(
@@ -170,7 +186,9 @@ impl TCRContract {
             challenge.votes_against += amount;
         }
 
-        env.storage().instance().set(&challenge_id, &challenge);
+        env.storage()
+            .instance()
+            .set(&challenge_key(challenge_id), &challenge);
         env.storage().instance().set(&key, &amount);
 
         env.events().publish(
@@ -189,7 +207,7 @@ impl TCRContract {
         let mut listing: Listing = env
             .storage()
             .instance()
-            .get(&listing_id)
+            .get(&listing_key(listing_id))
             .expect("Listing not found");
 
         let accepted;
@@ -198,7 +216,7 @@ impl TCRContract {
             let mut challenge: Challenge = env
                 .storage()
                 .instance()
-                .get(&listing.challenge_id)
+                .get(&challenge_key(listing.challenge_id))
                 .expect("Challenge not found");
             assert!(
                 env.ledger().timestamp() >= challenge.end_time,
@@ -217,7 +235,7 @@ impl TCRContract {
             challenge.resolved = true;
             env.storage()
                 .instance()
-                .set(&listing.challenge_id, &challenge);
+                .set(&challenge_key(listing.challenge_id), &challenge);
         } else if listing.status == ListingStatus::Pending {
             assert!(
                 env.ledger().timestamp() >= listing.expiry,
@@ -230,7 +248,9 @@ impl TCRContract {
         }
 
         let challenge_id = listing.challenge_id;
-        env.storage().instance().set(&listing_id, &listing);
+        env.storage()
+            .instance()
+            .set(&listing_key(listing_id), &listing);
 
         env.events().publish(
             (extended_topics::TCR_RESOLVED,),
@@ -285,7 +305,10 @@ mod test {
         assert!(res.is_err());
 
         let challenge: Challenge = env.as_contract(&client.address, || {
-            env.storage().instance().get(&challenge_id).unwrap()
+            env.storage()
+                .instance()
+                .get(&challenge_key(challenge_id))
+                .unwrap()
         });
         assert_eq!(challenge.votes_for, 10);
         assert_eq!(challenge.votes_against, 0);
@@ -303,7 +326,10 @@ mod test {
         client.vote(&v2, &challenge_id, &false, &7i128);
 
         let challenge: Challenge = env.as_contract(&client.address, || {
-            env.storage().instance().get(&challenge_id).unwrap()
+            env.storage()
+                .instance()
+                .get(&challenge_key(challenge_id))
+                .unwrap()
         });
         assert_eq!(challenge.votes_for, 10);
         assert_eq!(challenge.votes_against, 7);

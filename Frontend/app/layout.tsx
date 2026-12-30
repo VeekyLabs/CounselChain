@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
-import { Instrument_Serif } from "next/font/google";
+import { Inter, Instrument_Serif } from "next/font/google";
 import Footer from "./components/Footer";
 import "./globals.css";
 
@@ -11,7 +10,7 @@ const inter = Inter({
 
 const instrumentSerif = Instrument_Serif({
   subsets: ["latin"],
-    weight: "400",
+  weight: "400",
   display: "swap",
 });
 

@@ -133,6 +133,22 @@ impl ACL {
             .get(&key)
             .unwrap_or(Map::new(env));
 
+        // Reject cycles (including setting a role's parent to itself through a
+        // chain) before storing, instead of failing later during permission
+        // checks when the traversal depth limit is reached.
+        let mut cursor = Some(parent.clone());
+        let mut depth = 0u32;
+        while let Some(role) = cursor {
+            if &role == child {
+                panic!("ROLE_HIERARCHY_CYCLE");
+            }
+            if depth >= 10 {
+                panic!("ROLE_HIERARCHY_TOO_DEEP");
+            }
+            cursor = parents.get(role);
+            depth += 1;
+        }
+
         parents.set(child.clone(), parent.clone());
         env.storage().persistent().set(&key, &parents);
     }

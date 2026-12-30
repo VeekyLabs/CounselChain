@@ -1,5 +1,11 @@
 import Image from "next/image";
 
+const HEADING =
+  "Power the Future of Construction Cost Intelligence with Quoin";
+
+const DESCRIPTION =
+  "An intelligent construction marketplace on Stellar, blending AI-driven estimates, trusted QS networks, and on-chain verification for faster, fairer project decisions.";
+
 export default function LearningSection() {
     return (
         <article className="flex flex-col justify-center w-full items-center px-6">

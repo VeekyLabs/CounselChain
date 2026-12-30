@@ -6,12 +6,45 @@ import learningPathIcon from "@/public/images/learning-path-icon.svg";
 import learningPathImg from "@/public/images/learning-path-img.svg";
 import Image from "next/image";
 
-
-
+const CARDS = [
+  {
+    icon: marketBeliefIcon,
+    iconAlt: "Market Belief Icon",
+    title: "AI Market Brief",
+    image: marketBeliefImg,
+    imageAlt: "Market Belief Image",
+    body: "Get daily AI-powered summaries of crypto trends, price movements, and key market signals—explained in simple, beginner-friendly language.",
+    cardClassName:
+      "bg-[#1a1a4d] shadow-[0px_4px_80px_10px_#9e8d6b] border-white/20",
+    bodyClassName: "text-[#e988f2]",
+  },
+  {
+    icon: learningPathIcon,
+    iconAlt: "Smart Learning Path Icon",
+    title: "Smart Learning Path",
+    image: learningPathImg,
+    imageAlt: "Smart Learning Path Image",
+    body: "Master crypto from beginner to pro with AI-guided lessons and instant feedback.",
+    cardClassName:
+      "bg-[#11152f] text-white shadow-[0px_4px_80px_10px_#4a1faf] border-[#e988f2]/20",
+    bodyClassName: "text-white/80",
+  },
+  {
+    icon: confidenceIcon,
+    iconAlt: "Trade Confidence Icon",
+    title: "Trade with Confidence",
+    image: confidenceImg,
+    imageAlt: "Trade Confidence Image",
+    body: "Turn knowledge into action with secure, seamless Stellar-based trading tools that bridge learning and real-world crypto activity.",
+    cardClassName:
+      "bg-[#1a1a4d] shadow-[0px_4px_80px_10px_#9e8d6b] border-white/20",
+    bodyClassName: "text-[#e988f2]",
+  },
+] as const;
 
 function Inspired() {
   return (
-       <section className="relative flex flex-col bg-black py-24">
+    <section className="relative flex flex-col bg-black py-24">
       <div className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 items-center gap-8 px-6 mb-8">
                   <h2 className="text-3xl font-light tracking-tight text-white sm:text-4xl lg:text-5xl  max-w-139.75 ">
             <span className="italic text-[#e988f2]">Stay inspired</span> with CounselChain&apos;s latest market intelligence, verification, and cost insights.
@@ -44,12 +77,4 @@ function Inspired() {
   )
 }
 
-export default Inspired
-
- 
-
-
-
-
-
-
+export default Inspired;

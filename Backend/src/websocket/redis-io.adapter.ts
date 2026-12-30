@@ -49,18 +49,18 @@ export class RedisIoAdapter extends IoAdapter {
    * Interval (ms) between orphan sweeps.  Configurable via env so
    * production can tune the frequency.
    */
-  private readonly ORPHAN_SWEEP_INTERVAL_MS = parseInt(
-    process.env.ORPHAN_SWEEP_INTERVAL_MS || '60000',
-    10,
+  private readonly ORPHAN_SWEEP_INTERVAL_MS = positiveEnvInt(
+    'ORPHAN_SWEEP_INTERVAL_MS',
+    60_000,
   );
 
   /**
    * Socket heartbeat keys older than this many seconds are considered
    * orphaned and purged.
    */
-  private readonly SOCKET_HB_TTL_SECONDS = parseInt(
-    process.env.SOCKET_HEARTBEAT_TTL_SECONDS || '180',
-    10,
+  private readonly SOCKET_HB_TTL_SECONDS = positiveEnvInt(
+    'SOCKET_HEARTBEAT_TTL_SECONDS',
+    180,
   );
 
   constructor(app?: any) {

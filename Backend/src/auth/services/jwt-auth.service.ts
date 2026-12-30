@@ -47,18 +47,21 @@ export class JwtAuthService {
     private readonly maskingService: SecretsMaskingService,
   ) {}
 
-  private getConfiguredClaims(): { issuer?: string; audience?: string | string[] } {
+  private getConfiguredClaims(): {
+    issuer?: string;
+    audience?: string | [string, ...string[]];
+  } {
     const issuer = this.configService.get<string>('JWT_ISSUER');
     const audienceValue = this.configService.get<string>('JWT_AUDIENCE');
     const audiences = audienceValue
       ?.split(',')
       .map((audience) => audience.trim())
       .filter(Boolean);
-    const audience =
+    const audience: string | [string, ...string[]] | undefined =
       audiences && audiences.length > 0
         ? audiences.length === 1
           ? audiences[0]
-          : audiences
+          : (audiences as [string, ...string[]])
         : undefined;
 
     return {

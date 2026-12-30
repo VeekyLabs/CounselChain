@@ -72,6 +72,21 @@ const TICK_SQRT_TABLE: [(i32, i128); 33] = [
 
 /// Return the Q64.64 sqrt_price for a given tick by linear interpolation
 /// between the two nearest table entries.
+/// Integer square root via Newton's method (no_std safe). Shared by fee
+/// volatility and impermanent-loss calculations.
+pub(crate) fn isqrt(n: i128) -> i128 {
+    if n <= 0 {
+        return 0;
+    }
+    let mut x = n;
+    let mut y = (x + 1) / 2;
+    while y < x {
+        x = y;
+        y = (x + n / x) / 2;
+    }
+    x
+}
+
 pub fn tick_to_sqrt_price(tick: i32) -> Result<i128, AmmError> {
     if tick < MIN_TICK || tick > MAX_TICK {
         return Err(AmmError::InvalidTickRange);

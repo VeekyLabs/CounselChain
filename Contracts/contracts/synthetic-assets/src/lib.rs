@@ -77,6 +77,7 @@ pub struct SyntheticAssetsContract;
 #[contractimpl]
 impl SyntheticAssetsContract {
     pub fn initialize(env: Env, admin: Address) -> Result<(), Error> {
+        admin.require_auth();
         if env.storage().instance().has(&keys::ADMIN) {
             return Err(Error::AlreadyInitialized);
         }

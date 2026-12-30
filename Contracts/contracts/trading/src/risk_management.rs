@@ -141,7 +141,9 @@ impl RiskTier {
 
         match (kyc_level, account_age_days) {
             (level, _) if *level == institutional_kyc => RiskTier::Institutional,
-            (level, age) if *level == enhanced_kyc && age >= 90 => RiskTier::Institutional,
+            // Enhanced KYC caps at the Enhanced tier; only institutional KYC
+            // grants Institutional limits regardless of account age.
+            (level, age) if *level == enhanced_kyc && age >= 90 => RiskTier::Enhanced,
             (level, age) if *level == enhanced_kyc && age >= 30 => RiskTier::Enhanced,
             (level, age) if *level == basic_kyc && age >= 30 => RiskTier::Verified,
             _ => RiskTier::Basic,

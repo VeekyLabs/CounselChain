@@ -135,8 +135,10 @@ export class LlmCacheService {
         return 0;
       }
 
-      // Delete cache entries and their stats
-      const statsKeys = keys.map((key) => this.generateStatsKey(key));
+      // Delete cache entries and every stats key they own.
+      const statsKeys = (
+        await Promise.all(keys.map((key) => this.statsKeysFor(key)))
+      ).flat();
       const allKeys = [...keys, ...statsKeys];
 
       await this.redisService.client.del(allKeys);
@@ -253,6 +255,7 @@ export class LlmCacheService {
       );
       const now = Date.now();
       const keysToDelete: string[] = [];
+      let prunedCount = 0;
 
       for (const key of cacheKeys) {
         const statsKey = this.generateStatsKey(key);
@@ -266,15 +269,16 @@ export class LlmCacheService {
 
           if (ageSeconds > maxAgeSeconds) {
             keysToDelete.push(key);
-            keysToDelete.push(statsKey);
+            keysToDelete.push(...(await this.statsKeysFor(key)));
+            prunedCount += 1;
           }
         }
       }
 
       if (keysToDelete.length > 0) {
         await this.redisService.client.del(keysToDelete);
-        this.logger.log(`Pruned ${keysToDelete.length / 2} old cache entries`);
-        return keysToDelete.length / 2;
+        this.logger.log(`Pruned ${prunedCount} old cache entries`);
+        return prunedCount;
       }
 
       return 0;
@@ -330,5 +334,15 @@ export class LlmCacheService {
    */
   private generateStatsKey(cacheKey: string): string {
     return `${cacheKey}:stats`;
+  }
+
+  /**
+   * Every stats key belonging to a cache entry: `<statsKey>:created`,
+   * `<statsKey>:model`, `<statsKey>:ttl` and `<statsKey>:hits`.
+   */
+  private async statsKeysFor(cacheKey: string): Promise<string[]> {
+    const pattern = `${this.generateStatsKey(cacheKey)}:*`;
+    const keys = await this.redisService.client.keys(pattern);
+    return Array.isArray(keys) ? keys : [];
   }
 }
