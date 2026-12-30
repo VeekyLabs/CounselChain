@@ -2,6 +2,21 @@ import Image from "next/image";
 import Link from "next/link";
 import FeatureStrip from "./FeatureStrip";
 
+const HERO_ACTIONS = [
+  {
+    href: "#get-started",
+    label: "Get Started",
+    className:
+      "rounded-full bg-primary px-5 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90",
+  },
+  {
+    href: "#learn-more",
+    label: "Learn More",
+    className:
+      "rounded-full border border-white/30 px-5 py-2 text-sm font-medium text-white transition-colors hover:border-white hover:bg-white/5",
+  },
+] as const;
+
 export default function Hero() {
   return (
     <section className="relative flex min-h-screen flex-col bg-black pt-24">
@@ -21,18 +36,11 @@ export default function Hero() {
           </p>
 
           <div className="flex flex-wrap gap-3 pt-1">
-            <Link
-              href="#get-started"
-              className="rounded-full bg-primary px-5 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
-            >
-              Get Started
-            </Link>
-            <Link
-              href="#learn-more"
-              className="rounded-full border border-white/30 px-5 py-2 text-sm font-medium text-white transition-colors hover:border-white hover:bg-white/5"
-            >
-              Learn More
-            </Link>
+            {HERO_ACTIONS.map(({ href, label, className }) => (
+              <Link key={href} href={href} className={className}>
+                {label}
+              </Link>
+            ))}
           </div>
         </div>
 
