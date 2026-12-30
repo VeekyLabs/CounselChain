@@ -37,39 +37,32 @@ export class HealthController {
   @ApiResponse({ status: 503, description: 'One or more dependencies unhealthy' })
   async getReadiness() {
     const start = Date.now();
-    const checks: Record<string, any> = {};
-    let allHealthy = true;
+    const checks: Record<string, unknown> = {};
 
-    // Database
-    const databaseCheck = await this.databaseHealthIndicator.isHealthy();
+    // Run the independent dependency probes concurrently so readiness does
+    // not wait for each slow probe in turn.
+    const [databaseCheck, redisCheck, queueCheck, authCheck] =
+      await Promise.all([
+        this.databaseHealthIndicator.isHealthy(),
+        this.redisHealthIndicator.isHealthy(),
+        this.queueHealthIndicator.isHealthy(),
+        this.authHealthIndicator.isHealthy(),
+      ]);
+
     checks.database = databaseCheck;
-    if (databaseCheck.status === 'error') {
-      allHealthy = false;
-    }
-
-    // Redis
-    const redisCheck = await this.redisHealthIndicator.isHealthy();
     checks.redis = redisCheck;
-    if (redisCheck.status === 'error') {
-      allHealthy = false;
-    }
-
-    // Queue
-    const queueCheck: QueueHealthCheckResult =
-      await this.queueHealthIndicator.isHealthy();
     checks.queue = queueCheck;
-    if (queueCheck.status === 'error') {
-      allHealthy = false;
-    }
-
-    // Auth
-    const authCheck = await this.authHealthIndicator.isHealthy();
     checks.auth = authCheck;
-    if (authCheck.status === 'error') {
-      allHealthy = false;
-    }
 
-    // Stellar Monitor (existing)
+    const dependencyChecks: Array<
+      | { status?: string }
+      | QueueHealthCheckResult
+    > = [databaseCheck, redisCheck, queueCheck, authCheck];
+    const allDependenciesHealthy = dependencyChecks.every(
+      (check) => check.status !== 'error',
+    );
+
+    // Stellar Monitor (reported, but does not fail readiness on its own)
     try {
       const monitorStatus = this.stellarMonitorService.getStatus();
       checks.stellarMonitor = {
@@ -78,10 +71,13 @@ export class HealthController {
         lastLedgerSequence: monitorStatus.lastLedgerSequence,
         horizonUrl: monitorStatus.horizonUrl,
       };
-    } catch (err: any) {
-      this.logger.warn(`Stellar monitor health check failed: ${err.message}`);
-      checks.stellarMonitor = { status: 'error', message: err.message };
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      this.logger.warn(`Stellar monitor health check failed: ${message}`);
+      checks.stellarMonitor = { status: 'error', message };
     }
+
+    const allHealthy = allDependenciesHealthy;
 
     const response = {
       status: allHealthy ? 'ok' : 'error',
