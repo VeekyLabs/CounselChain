@@ -40,6 +40,9 @@ impl CircuitBreaker {
 
     /// Initialize circuit breaker
     pub fn init(env: &Env, config: CircuitBreakerConfig) {
+        // A zero-length period would reset the counters on every call, so the
+        // breaker could never accumulate volume and would never trigger.
+        assert!(config.period_duration > 0, "CB_INVALID_PERIOD");
         env.storage().persistent().set(&Self::CONFIG_KEY, &config);
 
         let state = CircuitBreakerState {
@@ -85,14 +88,17 @@ impl CircuitBreaker {
         let now = env.ledger().timestamp();
 
         // Reset period if duration exceeded
-        if now >= state.current_period_start + config.period_duration {
+        let period_end = state
+            .current_period_start
+            .saturating_add(config.period_duration);
+        if now >= period_end {
             state.current_period_start = now;
             state.current_period_volume = 0;
             state.current_period_tx_count = 0;
         }
 
-        state.current_period_volume += volume;
-        state.current_period_tx_count += 1;
+        state.current_period_volume = state.current_period_volume.saturating_add(volume);
+        state.current_period_tx_count = state.current_period_tx_count.saturating_add(1);
 
         // Check for anomalies
         let mut triggered = false;
