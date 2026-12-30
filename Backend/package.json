@@ -1,8 +1,8 @@
 {
-  "name": "@quoin/api",
+  "name": "@counselchain/api",
   "version": "0.1.0",
-  "description": "Quoin API backend",
-  "author": "Quoin",
+  "description": "CounselChain API backend",
+  "author": "CounselChain",
   "private": true,
   "license": "UNLICENSED",
   "scripts": {

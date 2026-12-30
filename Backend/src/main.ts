@@ -152,9 +152,9 @@ async function bootstrap() {
 
   // Swagger
   const config = new DocumentBuilder()
-    .setTitle('Quoin API')
+    .setTitle('CounselChain API')
     .setDescription(
-      'API for Quoin authentication, construction-cost workflows, Stellar monitoring, and webhook delivery',
+      'API for CounselChain authentication, construction-cost workflows, Stellar monitoring, and webhook delivery',
     )
     .setVersion('1.0')
     .addTag('Authentication')

@@ -173,7 +173,7 @@ describe('Secrets Integration Tests', () => {
 
     it('should redact nested secret-shaped fields while keeping ordinary fields visible', () => {
       const input = {
-        service: 'quoin-api',
+        service: 'CounselChain-api',
         enabled: true,
         nested: {
           apiKey: 'top-secret',
@@ -188,7 +188,7 @@ describe('Secrets Integration Tests', () => {
 
       const masked = maskingService.maskObject(input) as any;
 
-      expect(masked.service).toBe('quoin-api');
+      expect(masked.service).toBe('CounselChain-api');
       expect(masked.enabled).toBe(true);
       expect(masked.publicUrl).toBe('https://example.com');
       expect(masked.nested.apiKey).toBe('***');

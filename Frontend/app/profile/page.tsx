@@ -470,7 +470,7 @@ export default function ProfilePage() {
                     </p>
                     <p className="mt-2 text-sm text-white/50">
                       Connect a Stellar wallet to sign in faster next time and
-                      manage on-chain activity from Quoin.
+                      manage on-chain activity from CounselChain.
                     </p>
                     <a
                       href="#wallet-login"
